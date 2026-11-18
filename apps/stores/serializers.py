@@ -1,0 +1,68 @@
+from django.core.exceptions import ValidationError as DjangoValidationError
+from rest_framework import serializers
+
+from apps.accounts.identifiers import normalize_phone_number, phone_number_validator
+
+from .models import Store
+from django.utils.text import slugify
+
+
+class StoreSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Store
+        fields = [
+            "id",
+            "name",
+            "slug",
+            "phone_number",
+            "address",
+            "status",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = ["id", "slug", "status", "created_at", "updated_at"]
+
+
+class StoreCreateSerializer(serializers.Serializer):
+    name = serializers.CharField(max_length=150)
+    slug = serializers.CharField(max_length=150, required=False, allow_blank=True)
+    phone_number = serializers.CharField(max_length=20)
+    address = serializers.CharField(required=False, allow_blank=True)
+
+    def validate_phone_number(self, value):
+        phone = normalize_phone_number(value)
+        try:
+            if not phone:
+                raise DjangoValidationError("invalid")
+            phone_number_validator(phone)
+        except DjangoValidationError:
+            raise serializers.ValidationError("شماره موبایل معتبر نیست. نمونه: 09121234567")
+        return phone
+    
+    def validate_slug(self, value):
+        if not value:
+            return ""
+        slug = slugify(value, allow_unicode=True)
+        if not slug:
+            raise serializers.ValidationError(
+                "شناسه آدرس فقط می‌تواند شامل حروف، عدد و خط تیره باشد."
+            )
+        return slug
+
+
+
+class StoreUpdateSerializer(serializers.Serializer):
+    name = serializers.CharField(max_length=150, required=False)
+    phone_number = serializers.CharField(max_length=20, required=False)
+    address = serializers.CharField(required=False, allow_blank=True)
+
+    def validate_phone_number(self, value):
+        if not value:
+            return value
+        phone = normalize_phone_number(value)
+        try:
+            phone_number_validator(phone)
+        except DjangoValidationError:
+            raise serializers.ValidationError("شماره موبایل معتبر نیست. نمونه: 09121234567")
+        return phone
+
