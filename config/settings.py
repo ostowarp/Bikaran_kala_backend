@@ -49,6 +49,7 @@ INSTALLED_APPS = [
     "apps.accounts",
     "apps.sellers",
     "apps.stores",
+    "apps.access",
 ]
 
 MIDDLEWARE = [

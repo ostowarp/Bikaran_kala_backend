@@ -1,0 +1,43 @@
+from django.urls import path
+
+from .views import (
+    MyPlatformPermissionsView,
+    MyStorePermissionsView,
+    PermissionCatalogView,
+    StoreMemberListView,
+    StoreRoleDetailView,
+    StoreRoleListView,
+)
+
+urlpatterns = [
+    path(
+        "access/permission-catalog/",
+        PermissionCatalogView.as_view(),
+        name="permission-catalog",
+    ),
+    path(
+        "access/my-platform-permissions/",
+        MyPlatformPermissionsView.as_view(),
+        name="my-platform-permissions",
+    ),
+    path(
+        "stores/<int:store_id>/members/",
+        StoreMemberListView.as_view(),
+        name="store-members",
+    ),
+    path(
+        "stores/<int:store_id>/roles/",
+        StoreRoleListView.as_view(),
+        name="store-roles",
+    ),
+    path(
+        "stores/<int:store_id>/roles/<int:role_id>/",
+        StoreRoleDetailView.as_view(),
+        name="store-role-detail",
+    ),
+    path(
+        "stores/<int:store_id>/my-permissions/",
+        MyStorePermissionsView.as_view(),
+        name="store-my-permissions",
+    ),
+]
