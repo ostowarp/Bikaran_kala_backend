@@ -44,6 +44,7 @@ INSTALLED_APPS = [
     "corsheaders",
     "drf_spectacular",
     "apps.core",
+    "apps.accounts",
 ]
 
 MIDDLEWARE = [
@@ -166,3 +167,9 @@ CORS_ALLOWED_ORIGINS = config(
     default="http://localhost:5173",
     cast=Csv(),
 )
+
+AUTH_USER_MODEL = "accounts.User"  # برچسب اپ است، نه apps.accounts.User
+
+AUTHENTICATION_BACKENDS = [
+    "apps.accounts.backends.IdentifierBackend",
+]
