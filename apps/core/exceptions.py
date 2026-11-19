@@ -51,6 +51,12 @@ def _custom_message(exc: Exception) -> str | None:
     return None
 
 
+def _is_project_error(exc: Exception) -> bool:
+    """خطاهایی که خودمان در اپ‌های پروژه (apps.*) تعریف کرده‌ایم."""
+    return isinstance(exc, exceptions.APIException) and type(
+        exc
+    ).__module__.startswith("apps.")
+
 def api_exception_handler(exc: Exception, context: dict[str, Any]) -> Response | None:
     response = drf_exception_handler(exc, context)
 
@@ -71,6 +77,16 @@ def api_exception_handler(exc: Exception, context: dict[str, Any]) -> Response |
     elif isinstance(exc, InvalidToken):
         # جزئیات داخلی توکن (که انگلیسی و فنی است) به کاربر نشان داده نمی‌شود
         payload = _error_payload("token_not_valid", TOKEN_INVALID_MESSAGE)
+
+
+    elif _is_project_error(exc):
+        # خطای خودمان: کد و پیام فارسی همان کلاس به فرانت می‌رسد
+        code = exc.get_codes()
+        if not isinstance(code, str):
+            code = exc.default_code
+        payload = _error_payload(code, str(exc.detail))
+
+
     else:
         extra: dict[str, Any] = {}
         if isinstance(exc, exceptions.Throttled):
@@ -85,3 +101,4 @@ def api_exception_handler(exc: Exception, context: dict[str, Any]) -> Response |
     # همان آبجکت response را نگه می‌داریم تا هدرها (مثل Retry-After) حفظ شوند
     response.data = payload
     return response
+

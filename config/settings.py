@@ -50,6 +50,7 @@ INSTALLED_APPS = [
     "apps.sellers",
     "apps.stores",
     "apps.access",
+    "apps.invitations",
 ]
 
 MIDDLEWARE = [

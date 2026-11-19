@@ -125,7 +125,6 @@ def update_store_role(*, role, name=None, permission_codes=None, actor=None):
 
     return role
 
-
 @transaction.atomic
 def delete_store_role(*, role):
     role = _lock_role(role)
@@ -134,4 +133,13 @@ def delete_store_role(*, role):
     if StoreMembership.objects.filter(role=role).exists():
         raise RoleInUseError()
 
+    # دعوت‌نامهٔ در انتظار هم یعنی نقش در حال استفاده است
+    if role.invitations.filter(status="pending").exists():
+        raise RoleInUseError(
+            "این نقش در یک دعوت‌نامهٔ در انتظار استفاده شده است. "
+            "اول آن دعوت‌نامه را لغو کنید."
+        )
+
+    # دعوت‌های تمام‌شده فقط سابقه‌اند؛ بدون حذفشان PROTECT خطای ۵۰۰ می‌دهد
+    role.invitations.all().delete()
     role.delete()
