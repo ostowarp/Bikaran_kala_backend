@@ -149,7 +149,7 @@ class StoreRoleDetailView(APIView):
             request.user, store_id, "members.role.manage"
         )
         role = self._get_role(store, role_id)
-        services.delete_store_role(role=role)
+        services.delete_store_role(role=role, actor=request.user)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 

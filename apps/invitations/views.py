@@ -86,7 +86,9 @@ class StoreInvitationCancelView(APIView):
             request.user, store_id, INVITE_PERMISSION
         )
         invitation = _get_invitation_or_404(store, invitation_id)
-        cancelled = services.cancel_invitation(invitation=invitation)
+        cancelled = services.cancel_invitation(
+            invitation=invitation, actor=request.user
+        )
         return Response(InvitationSerializer(cancelled).data)
 
 
