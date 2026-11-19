@@ -1,8 +1,24 @@
 from django.db import transaction
 from django.utils.text import slugify
 
-from .exceptions import SellerRequiredError, StoreSlugAlreadyExistsError
+from apps.core.audit import log_event
+from apps.sellers.models import SellerStatus
+
+from .exceptions import (
+    InvalidStoreTransitionError,
+    SellerNotActiveError,
+    SellerRequiredError,
+    StoreReasonRequiredError,
+    StoreSlugAlreadyExistsError,
+)
 from .models import Store, StoreStatus
+
+# از هر وضعیت به کدام وضعیت‌ها می‌شود رفت
+ALLOWED_STORE_TRANSITIONS = {
+    StoreStatus.PENDING: {StoreStatus.ACTIVE, StoreStatus.SUSPENDED},
+    StoreStatus.ACTIVE: {StoreStatus.SUSPENDED},
+    StoreStatus.SUSPENDED: {StoreStatus.ACTIVE},
+}
 
 
 def generate_unique_slug(name):
@@ -29,7 +45,7 @@ def create_store(*, user, name, phone_number, slug=None, address=""):
     else:
         slug = generate_unique_slug(name)
 
-    return Store.objects.create(
+    store = Store.objects.create(
         seller=user.seller,
         name=name,
         slug=slug,
@@ -37,6 +53,14 @@ def create_store(*, user, name, phone_number, slug=None, address=""):
         address=address,
         status=StoreStatus.PENDING,
     )
+    log_event(
+        action="store.created",
+        actor=user,
+        store=store,
+        target=store,
+        metadata={"name": store.name, "slug": store.slug},
+    )
+    return store
 
 
 @transaction.atomic
@@ -47,4 +71,42 @@ def update_store(*, store, **fields):
         if field in allowed_fields:
             setattr(store, field, value)
     store.save()
+    return store
+
+
+@transaction.atomic
+def change_store_status(*, store, new_status, reason="", actor=None):
+    """تغییر وضعیت فروشگاه توسط ادمین طبق ماشین وضعیت."""
+    store = (
+        Store.objects.select_for_update()
+        .select_related("seller")
+        .get(pk=store.pk)
+    )
+    old_status = store.status
+    reason = (reason or "").strip()
+
+    if new_status not in ALLOWED_STORE_TRANSITIONS.get(old_status, set()):
+        raise InvalidStoreTransitionError(f"{old_status} -> {new_status}")
+
+    if new_status == StoreStatus.ACTIVE and store.seller.status != SellerStatus.ACTIVE:
+        raise SellerNotActiveError()
+
+    if new_status == StoreStatus.SUSPENDED and not reason:
+        raise StoreReasonRequiredError()
+
+    store.status = new_status
+    store.status_reason = reason
+    store.save(update_fields=["status", "status_reason", "updated_at"])
+
+    metadata = {"old_status": old_status, "new_status": new_status}
+    if reason:
+        metadata["reason"] = reason
+
+    log_event(
+        action="store.status_changed",
+        actor=actor,
+        store=store,
+        target=store,
+        metadata=metadata,
+    )
     return store

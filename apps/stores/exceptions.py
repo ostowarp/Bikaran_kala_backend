@@ -8,3 +8,14 @@ class SellerRequiredError(StoreError):
 
 class StoreSlugAlreadyExistsError(StoreError):
     """این شناسه آدرس قبلاً توسط فروشگاه دیگری گرفته شده است."""
+
+class InvalidStoreTransitionError(Exception):
+    """تغییر وضعیت فروشگاه در وضعیت فعلی مجاز نیست."""
+
+
+class StoreReasonRequiredError(Exception):
+    """وارد کردن دلیل برای این تغییر وضعیت فروشگاه الزامی است."""
+
+
+class SellerNotActiveError(Exception):
+    """فروشنده هنوز فعال نیست و نمی‌توان فروشگاه او را فعال کرد."""
