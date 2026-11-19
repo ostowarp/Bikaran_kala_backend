@@ -42,3 +42,34 @@ class Seller(models.Model):
 
     def __str__(self):
         return self.name
+
+    
+
+class SellerLegalInfo(models.Model):
+    """اطلاعات هویتی و بانکی فروشنده (حساس: هرگز در لاگ و فهرست‌ها نمایش داده نشود)."""
+
+    seller = models.OneToOneField(
+        Seller,
+        on_delete=models.CASCADE,
+        related_name="legal_info",
+        verbose_name="فروشنده",
+    )
+    national_id = models.CharField("کد ملی", max_length=10)
+    sheba = models.CharField("شماره شبا", max_length=26)
+    account_holder_name = models.CharField("نام صاحب حساب", max_length=150)
+
+    # فقط برای فروشنده‌ی حقوقی (business)
+    company_name = models.CharField("نام شرکت", max_length=150, blank=True)
+    company_national_id = models.CharField("شناسه ملی شرکت", max_length=11, blank=True)
+    registration_number = models.CharField("شماره ثبت", max_length=30, blank=True)
+    economic_code = models.CharField("کد اقتصادی", max_length=20, blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "اطلاعات حقوقی فروشنده"
+        verbose_name_plural = "اطلاعات حقوقی فروشندگان"
+
+    def __str__(self):
+        return f"legal info of seller #{self.seller_id}"
