@@ -3,6 +3,7 @@
 """
 from django.db import IntegrityError, transaction
 from django.db.models import Q
+from apps.core.audit import log_event
 
 from .checks import get_user_store_permission_codes, is_store_owner
 from .exceptions import (
@@ -97,18 +98,29 @@ def create_store_role(*, store, name, permission_codes, actor=None):
         raise RoleNameTakenError()
 
     role.permissions.set(_load_permissions(wanted))
-    return role
 
+    log_event(
+        action="role.created",
+        actor=actor,
+        store=store,
+        target=role,
+        metadata={"name": name, "permission_codes": sorted(wanted)},
+    )
+
+    return role
 
 @transaction.atomic
 def update_store_role(*, role, name=None, permission_codes=None, actor=None):
     role = _lock_role(role)
     _ensure_editable(role)
 
+    changes = {}
+
     if name is not None:
         name = _clean_name(name)
         if name != role.name:
             _ensure_name_free(role.store, name, exclude_pk=role.pk)
+            changes["name"] = {"old": role.name, "new": name}
             role.name = name
             try:
                 with transaction.atomic():
@@ -122,11 +134,26 @@ def update_store_role(*, role, name=None, permission_codes=None, actor=None):
         # فقط مجوزهای تازه‌اضافه‌شده بررسی می‌شوند
         assert_can_grant(actor=actor, store=role.store, codes=wanted - current)
         role.permissions.set(_load_permissions(wanted))
+        added = sorted(wanted - current)
+        removed = sorted(current - wanted)
+        if added:
+            changes["added"] = added
+        if removed:
+            changes["removed"] = removed
+
+    if changes:
+        log_event(
+            action="role.updated",
+            actor=actor,
+            store=role.store,
+            target=role,
+            metadata=changes,
+        )
 
     return role
 
 @transaction.atomic
-def delete_store_role(*, role):
+def delete_store_role(*, role, actor=None):
     role = _lock_role(role)
     _ensure_editable(role)
 
@@ -142,4 +169,12 @@ def delete_store_role(*, role):
 
     # دعوت‌های تمام‌شده فقط سابقه‌اند؛ بدون حذفشان PROTECT خطای ۵۰۰ می‌دهد
     role.invitations.all().delete()
+
+    log_event(
+        action="role.deleted",
+        actor=actor,
+        store=role.store,
+        target=role,
+        metadata={"name": role.name},
+    )
     role.delete()

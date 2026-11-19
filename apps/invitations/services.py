@@ -22,6 +22,7 @@ from apps.access.exceptions import (
 from apps.access.member_services import add_store_member
 from apps.access.models import Scope, StoreMembership
 from apps.access.role_services import assert_can_grant
+from apps.core.audit import log_event
 from apps.accounts.identifiers import (
     normalize_phone_number,
     phone_number_validator,
@@ -77,6 +78,10 @@ def clean_phone(raw):
     except ValidationError:
         raise InvalidPhoneError()
     return value
+
+def _masked_phone(phone):
+    """برای لاگ: 0912***4567"""
+    return f"{phone[:4]}***{phone[-4:]}"
 
 
 def _check_role_for_store(role, store):
@@ -149,11 +154,17 @@ def create_invitation(*, store, role, phone_number, invited_by=None):
         expires_at=now + timedelta(days=INVITATION_VALID_DAYS),
         invited_by=invited_by,
     )
+    log_event(
+        action="invitation.created",
+        actor=invited_by,
+        store=store,
+        target=invitation,
+        metadata={"role": role.name, "phone": _masked_phone(phone)},
+    )
     return invitation, raw_token
 
-
 @transaction.atomic
-def cancel_invitation(*, invitation):
+def cancel_invitation(*, invitation, actor=None):
     """
     دعوت‌نامهٔ در انتظار را باطل می‌کند.
     دعوت‌نامهٔ منقضی‌شدهٔ هنوز-pending را هم می‌شود لغو کرد
@@ -164,8 +175,14 @@ def cancel_invitation(*, invitation):
         raise InvitationNotPendingError()
     locked.status = InvitationStatus.CANCELLED
     locked.save(update_fields=["status"])
+    log_event(
+        action="invitation.cancelled",
+        actor=actor,
+        store=locked.store,
+        target=locked,
+        metadata={"phone": _masked_phone(locked.phone_number)},
+    )
     return locked
-
 
 @transaction.atomic
 def renew_invitation(*, invitation, actor=None):
@@ -178,12 +195,21 @@ def renew_invitation(*, invitation, actor=None):
     locked = Invitation.objects.select_for_update().get(pk=invitation.pk)
     if locked.status != InvitationStatus.PENDING:
         raise InvitationNotPendingError()
-    return create_invitation(
+
+    new_invitation, raw_token = create_invitation(
         store=locked.store,
         role=locked.role,
         phone_number=locked.phone_number,
         invited_by=actor,
     )
+    log_event(
+        action="invitation.renewed",
+        actor=actor,
+        store=locked.store,
+        target=new_invitation,
+        metadata={"previous_invitation_id": locked.pk},
+    )
+    return new_invitation, raw_token
 
 
 @transaction.atomic
@@ -210,6 +236,16 @@ def accept_invitation_as_user(*, raw_token, user):
     invitation.accepted_by = user
     invitation.accepted_at = now
     invitation.save(update_fields=["status", "accepted_by", "accepted_at"])
+    log_event(
+        action="invitation.accepted",
+        actor=user,
+        store=invitation.store,
+        target=invitation,
+        metadata={
+            "role": invitation.role.name,
+            "invited_by_id": invitation.invited_by_id,
+        },
+    )
     return invitation, membership
 
 def _clean_person_name(value, field_name):

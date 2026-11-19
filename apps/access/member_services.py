@@ -2,6 +2,7 @@
 سرویس اعضا: اضافه/غیرفعال کردن عضو فروشگاه + نقش پلتفرم.
 """
 from django.db import IntegrityError, transaction
+from apps.core.audit import log_event
 
 from .checks import (
     get_user_platform_permission_codes,
@@ -40,7 +41,6 @@ def _is_exempt(actor, store):
 
 
 # ---------- اعضای فروشگاه ----------
-
 @transaction.atomic
 def add_store_member(*, store, user, role, invited_by=None):
     _check_role_for_store(role, store)
@@ -59,7 +59,7 @@ def add_store_member(*, store, user, role, invited_by=None):
     if existing is None:
         try:
             with transaction.atomic():
-                return StoreMembership.objects.create(
+                membership = StoreMembership.objects.create(
                     store=store,
                     user=user,
                     role=role,
@@ -68,16 +68,29 @@ def add_store_member(*, store, user, role, invited_by=None):
                 )
         except IntegrityError:
             raise MemberAlreadyExistsError()
+        reactivated = False
+    else:
+        if existing.is_active:
+            raise MemberAlreadyExistsError()
+        existing.role = role
+        existing.is_active = True
+        existing.invited_by = invited_by
+        existing.save(update_fields=["role", "is_active", "invited_by"])
+        membership = existing
+        reactivated = True
 
-    if existing.is_active:
-        raise MemberAlreadyExistsError()
-
-    existing.role = role
-    existing.is_active = True
-    existing.invited_by = invited_by
-    existing.save(update_fields=["role", "is_active", "invited_by"])
-    return existing
-
+    log_event(
+        action="member.added",
+        actor=invited_by,
+        store=store,
+        target=membership,
+        metadata={
+            "user_id": user.pk,
+            "role": role.name,
+            "reactivated": reactivated,
+        },
+    )
+    return membership
 
 @transaction.atomic
 def deactivate_store_member(*, store, user, actor=None):
@@ -104,6 +117,13 @@ def deactivate_store_member(*, store, user, actor=None):
 
     membership.is_active = False
     membership.save(update_fields=["is_active"])
+    log_event(
+        action="member.deactivated",
+        actor=actor,
+        store=store,
+        target=membership,
+        metadata={"user_id": user.pk, "role": membership.role.name},
+    )
     return membership
 
 
@@ -135,6 +155,12 @@ def set_platform_role(*, user, role, actor=None):
     membership, _ = PlatformMembership.objects.update_or_create(
         user=user, defaults={"role": role, "is_active": True}
     )
+    log_event(
+        action="platform.role_set",
+        actor=actor,
+        target=membership,
+        metadata={"user_id": user.pk, "role": role.name},
+    )
     return membership
 
 
@@ -156,4 +182,10 @@ def deactivate_platform_member(*, user, actor=None):
 
     membership.is_active = False
     membership.save(update_fields=["is_active"])
+    log_event(
+        action="platform.member_deactivated",
+        actor=actor,
+        target=membership,
+        metadata={"user_id": user.pk, "role": membership.role.name},
+    )
     return membership
