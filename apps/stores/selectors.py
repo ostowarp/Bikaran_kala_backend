@@ -1,18 +1,20 @@
+from django.db.models import Q
+
+from apps.access.models import StoreMembership
+
 from .models import Store
 
 
 def get_stores_for_user(user):
-    """فقط فروشگاه‌هایی را برمی‌گرداند که متعلق به این کاربر باشند."""
-    if not hasattr(user, "seller"):
-        return Store.objects.none()
-    return Store.objects.filter(seller=user.seller)
+    """فروشگاه‌هایی که کاربر صاحبشان است یا عضو فعالشان است."""
+    member_store_ids = StoreMembership.objects.filter(
+        user=user, is_active=True
+    ).values("store_id")
+    return Store.objects.filter(
+        Q(seller__owner=user) | Q(pk__in=member_store_ids)
+    )
 
 
 def get_store_by_id_for_user(*, user, store_id):
-    """
-    دریافت یک فروشگاه با آیدی.
-    اگر فروشگاه متعلق به این کاربر نباشد (حمله IDOR)، خروجی None است!
-    """
-    if not hasattr(user, "seller"):
-        return None
-    return Store.objects.filter(seller=user.seller, pk=store_id).first()
+    """یک فروشگاه با آیدی؛ اگر کاربر صاحب یا عضو فعال نباشد None (ضد IDOR)."""
+    return get_stores_for_user(user).filter(pk=store_id).first()
