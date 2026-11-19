@@ -263,3 +263,27 @@ def accept_invitation_as_new_user(
         raw_token=raw_token, user=user
     )
     return invitation, membership, user
+
+
+def preview_invitation(*, raw_token):
+    """
+    فقط می‌خواند: دعوت را پیدا می‌کند و بررسی می‌کند هنوز قابل قبول است.
+    چیزی را قفل یا مصرف نمی‌کند.
+
+    خروجی: (invitation, has_account)
+    """
+    if not isinstance(raw_token, str) or not raw_token:
+        raise InvitationNotFoundError()
+    invitation = (
+        Invitation.objects.select_related("store", "role")
+        .filter(token_hash=hash_token(raw_token))
+        .first()
+    )
+    if invitation is None:
+        raise InvitationNotFoundError()
+    if invitation.status != InvitationStatus.PENDING:
+        raise InvitationNotPendingError()
+    if is_expired(invitation):
+        raise InvitationExpiredError()
+    has_account = User.objects.filter(phone_number=invitation.phone_number).exists()
+    return invitation, has_account

@@ -167,6 +167,7 @@ REST_FRAMEWORK = {
         "auth_login": "10/min",
         "auth_register": "5/hour",
         "auth_refresh": "30/min",
+        "invitation_accept": "20/hour",
     },
 }
 
