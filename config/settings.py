@@ -51,6 +51,9 @@ INSTALLED_APPS = [
     "apps.stores",
     "apps.access",
     "apps.invitations",
+
+    # catalog and category
+    "apps.catalog",
 ]
 
 MIDDLEWARE = [
