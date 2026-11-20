@@ -1,4 +1,5 @@
 from django.db import models
+from django.conf import settings
 
 
 class Unit(models.Model):
@@ -202,3 +203,88 @@ class CategoryAttribute(models.Model):
 
     def __str__(self):
         return f"{self.category.slug}: {self.attribute.code} ({self.role})"
+
+
+        
+
+class Brand(models.Model):
+    """برند محصول. فقط ادمین پلتفرم مدیریتش می‌کند."""
+
+
+    name = models.CharField("نام برند", max_length=100, unique=True)
+    slug = models.SlugField("نامک", max_length=100, unique=True)
+    logo_url = models.URLField("آدرس لوگو", max_length=500, blank=True)
+    short_description = models.CharField("توضیح کوتاه", max_length=255, blank=True)
+    website = models.URLField("وب‌سایت", max_length=255, blank=True)
+    is_active = models.BooleanField("فعال", default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+
+    class Meta:
+        ordering = ["name", "id"]
+
+
+    def __str__(self):
+        return f"{self.name} ({self.slug})"
+
+
+
+
+class BrandRequest(models.Model):
+    """درخواست فروشنده برای افزودن برند جدید به کاتالوگ. تا تأیید ادمین، برند ساخته نمی‌شود."""
+
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "در انتظار بررسی"
+        APPROVED = "approved", "تأیید شده"
+        REJECTED = "rejected", "رد شده"
+
+
+    store = models.ForeignKey(
+        "stores.Store",
+        verbose_name="فروشگاه",
+        on_delete=models.PROTECT,
+        related_name="brand_requests",
+    )
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="درخواست‌دهنده",
+        on_delete=models.PROTECT,
+        related_name="brand_requests",
+    )
+    proposed_name = models.CharField("نام پیشنهادی", max_length=100)
+    logo_url = models.URLField("آدرس لوگو", max_length=500, blank=True)
+    short_description = models.CharField("توضیح کوتاه", max_length=255, blank=True)
+    website = models.URLField("وب‌سایت", max_length=255, blank=True)
+    status = models.CharField(
+        "وضعیت", max_length=20, choices=Status.choices, default=Status.PENDING
+    )
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="بررسی‌کننده",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="reviewed_brand_requests",
+    )
+    reviewed_at = models.DateTimeField("زمان بررسی", null=True, blank=True)
+    rejection_reason = models.CharField("دلیل رد", max_length=255, blank=True)
+    brand = models.ForeignKey(
+        Brand,
+        verbose_name="برند ایجادشده",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="requests",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+
+    class Meta:
+        ordering = ["-created_at", "id"]
+
+
+    def __str__(self):
+        return f"{self.proposed_name} ({self.get_status_display()})"
