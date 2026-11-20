@@ -1,6 +1,5 @@
-from .exceptions import CatalogItemNotFoundError
-from .models import Brand, BrandRequest
-
+from apps.catalog.exceptions import CatalogItemNotFoundError
+from apps.catalog.models import Brand, BrandRequest
 
 
 

@@ -1,7 +1,6 @@
 from rest_framework import serializers
 
-from .models import Brand, BrandRequest
-
+from apps.catalog.models import Brand, BrandRequest
 
 
 
