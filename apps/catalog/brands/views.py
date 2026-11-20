@@ -3,7 +3,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.access.permissions import require_platform_permission
-from . import selectors
+from . import selectors, services
 from apps.catalog.common.view_helpers import _check, _paginate, _parse_bool
 from apps.catalog.exceptions import CatalogValidationError
 from apps.catalog.models import BrandRequest
