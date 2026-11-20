@@ -5,7 +5,7 @@ from rest_framework.views import APIView
 from apps.access.permissions import require_platform_permission
 
 from . import brand_selectors, services
-from .admin_views import _check, _paginate, _parse_bool
+from .common.view_helpers import _check, _paginate, _parse_bool
 from .brand_serializers import (
     BrandCreateSerializer,
     BrandRequestApproveSerializer,

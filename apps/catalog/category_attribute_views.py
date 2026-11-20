@@ -3,7 +3,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from . import category_attribute_selectors, category_selectors, selectors
-from .admin_views import _check, _paginate, _parse_bool, _reject_immutable
+from .common.view_helpers import _check, _paginate, _parse_bool, _reject_immutable
 from .category_attribute_serializers import (
     CategoryAttributeCreateSerializer,
     CategoryAttributeSerializer,
