@@ -3,7 +3,7 @@ from django.test import TestCase
 from apps.access.factories import make_user
 from apps.core.models import AuditLog
 
-from apps.catalog import services
+from apps.catalog.attributes import services
 from apps.catalog.exceptions import (
     CatalogValidationError,
     CodeAlreadyExistsError,

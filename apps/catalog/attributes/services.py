@@ -7,7 +7,7 @@ from django.utils import timezone
 
 from apps.core.audit import log_event
 
-from .common.service_helpers import (
+from apps.catalog.common.service_helpers import  (
     _apply_changes,
     _check_changes,
     _optional_text,
@@ -16,13 +16,13 @@ from .common.service_helpers import (
     _validate_slug,
 )
 
-from .exceptions import (
+from apps.catalog.exceptions import (
     CatalogValidationError,
     CodeAlreadyExistsError,
     DuplicateOptionError,
     ImmutableFieldError,
 )
-from .models import (
+from apps.catalog.models import (
     Attribute,
     AttributeOption,
     Brand,

@@ -4,7 +4,8 @@ from rest_framework.views import APIView
 
 from .common.view_helpers import _check, _paginate, _parse_bool, _reject_immutable
 
-from . import selectors, services
+from . import selectors
+from .attributes import services
 from .exceptions import (
     CatalogItemNotFoundError,
     CatalogValidationError,
