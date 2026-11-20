@@ -2,7 +2,7 @@ import re
 import uuid
 
 from django.db import transaction
-from django.utils import timezone
+
 
 
 from apps.core.audit import log_event
@@ -10,25 +10,18 @@ from apps.core.audit import log_event
 from apps.catalog.common.service_helpers import  (
     _apply_changes,
     _check_changes,
-    _optional_text,
-    _plain,
+    _optional_text,    
     _require_text,
-    _validate_slug,
 )
 
 from apps.catalog.exceptions import (
     CatalogValidationError,
     CodeAlreadyExistsError,
     DuplicateOptionError,
-    ImmutableFieldError,
 )
 from apps.catalog.models import (
     Attribute,
     AttributeOption,
-    Brand,
-    BrandRequest,
-    Category,
-    CategoryAttribute,
     Unit,
 )
 

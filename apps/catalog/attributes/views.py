@@ -8,7 +8,6 @@ from . import selectors, services
 from apps.catalog.exceptions import  (
     CatalogItemNotFoundError,
     CatalogValidationError,
-    ImmutableFieldError,
 )
 from .serializers import (
     AttributeCreateSerializer,

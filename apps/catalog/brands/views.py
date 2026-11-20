@@ -8,7 +8,6 @@ from apps.catalog.common.view_helpers import _check, _paginate, _parse_bool
 from apps.catalog.exceptions import CatalogValidationError
 from apps.catalog.models import BrandRequest
 
-from . import selectors
 from .serializers import (
     BrandCreateSerializer,
     BrandRequestApproveSerializer,
