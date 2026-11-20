@@ -2,11 +2,10 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .common.view_helpers import _check, _paginate, _parse_bool, _reject_immutable
+from apps.catalog.common.view_helpers import _check, _paginate, _parse_bool, _reject_immutable
 
-from . import selectors
-from .attributes import services
-from .exceptions import (
+from . import selectors, services
+from apps.catalog.exceptions import  (
     CatalogItemNotFoundError,
     CatalogValidationError,
     ImmutableFieldError,

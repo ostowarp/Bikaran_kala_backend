@@ -2,7 +2,7 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.catalog import selectors
+from apps.catalog.attributes import selectors
 from apps.catalog.common.view_helpers import _check, _paginate, _parse_bool, _reject_immutable
 from apps.catalog.exceptions import CatalogItemNotFoundError, CatalogValidationError
 from apps.catalog.models import CategoryAttribute

@@ -2,7 +2,7 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.catalog.admin_views import _resolve_unit
+from apps.catalog.attributes.views import _resolve_unit
 from apps.catalog.common.view_helpers import _check, _paginate, _parse_bool
 from apps.catalog.exceptions import CatalogItemNotFoundError, CatalogValidationError
 

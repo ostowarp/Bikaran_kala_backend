@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import admin_views
+from .attributes import views as admin_views
 from .categories import views as category_views
 from .categories import attribute_views as category_attribute_views
 from .brands import views as brand_views

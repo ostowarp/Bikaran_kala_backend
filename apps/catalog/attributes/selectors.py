@@ -1,7 +1,7 @@
 from django.db.models import Count
 
-from .exceptions import CatalogItemNotFoundError
-from .models import Attribute, Unit
+from apps.catalog.exceptions import CatalogItemNotFoundError
+from apps.catalog.models import Attribute, Unit
 
 
 def list_units(*, is_active=None):
