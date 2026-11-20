@@ -11,7 +11,7 @@ from .exceptions import (
     DuplicateOptionError,
     ImmutableFieldError,
 )
-from .models import Attribute, AttributeOption, Category, Unit
+from .models import Attribute, AttributeOption, Category, CategoryAttribute, Unit
 
 CODE_RE = re.compile(r"^[a-z][a-z0-9_]{1,49}$")
 OPTION_VALUE_RE = re.compile(r"^[a-z0-9][a-z0-9_]{0,49}$")
@@ -430,9 +430,11 @@ def update_category(*, actor, category, **changes):
 
     new_parent = changes["parent"] if "parent" in changes else category.parent
     new_name = changes.get("name", category.name)
-
+    
     if "parent" in changes:
         _check_parent(new_parent, category=category)
+        _check_attribute_conflicts_on_move(category, new_parent)
+        
     if "parent" in changes or "name" in changes:
         _check_sibling_name(new_name, new_parent, exclude_pk=category.pk)
     if "slug" in changes:
@@ -449,3 +451,50 @@ def update_category(*, actor, category, **changes):
             metadata={"slug": category.slug, "changed": changed},
         )
     return category
+
+def _ancestor_ids(category):
+    """شناسهٔ همهٔ والدهای دسته (بدون خودش)."""
+    ids = []
+    node = category.parent
+    while node is not None:
+        ids.append(node.pk)
+        node = node.parent
+    return ids
+
+
+def _descendant_ids(category):
+    """شناسهٔ همهٔ نوادگان دسته (بدون خودش)."""
+    result = []
+    level = [category.pk]
+    while level:
+        level = list(
+            Category.objects.filter(parent_id__in=level).values_list("pk", flat=True)
+        )
+        result.extend(level)
+    return result
+
+
+def _check_attribute_conflicts_on_move(category, new_parent):
+    """با جابه‌جایی، ویژگی تکراری بین والدهای جدید و شاخهٔ این دسته نباید پیش بیاید."""
+    if new_parent is None:
+        return
+    above = [new_parent.pk, *_ancestor_ids(new_parent)]
+    below = [category.pk, *_descendant_ids(category)]
+    above_attrs = set(
+        CategoryAttribute.objects.filter(category_id__in=above).values_list(
+            "attribute_id", flat=True
+        )
+    )
+    below_attrs = set(
+        CategoryAttribute.objects.filter(category_id__in=below).values_list(
+            "attribute_id", flat=True
+        )
+    )
+    clash = above_attrs & below_attrs
+    if clash:
+        codes = sorted(
+            Attribute.objects.filter(pk__in=clash).values_list("code", flat=True)
+        )
+        raise CatalogValidationError(
+            "با این جابه‌جایی ویژگی تکراری در شاخه ایجاد می‌شود: " + "، ".join(codes)
+        )

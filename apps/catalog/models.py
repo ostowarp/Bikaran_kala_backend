@@ -147,3 +147,58 @@ class Category(models.Model):
 
     def __str__(self):
         return f"{self.name} ({self.slug})"
+
+class CategoryAttribute(models.Model):
+    """ویژگی مجاز یک دسته (مثلاً دستهٔ «موبایل» ← رنگ و حافظه داخلی)."""
+
+    class Role(models.TextChoices):
+        SPEC = "spec", "مشخصات"
+        VARIANT = "variant", "ویژگی تنوع (واریانت)"
+
+    # ویژگی‌هایی که می‌توانند نقش واریانت داشته باشند
+    VARIANT_VALUE_TYPES = frozenset(
+        {Attribute.ValueType.SELECT, Attribute.ValueType.COLOR}
+    )
+    # همهٔ انواع به‌جز متن آزاد قابل فیلتر هستند
+    FILTERABLE_VALUE_TYPES = frozenset(
+        {
+            Attribute.ValueType.SELECT,
+            Attribute.ValueType.MULTI_SELECT,
+            Attribute.ValueType.COLOR,
+            Attribute.ValueType.BOOLEAN,
+            Attribute.ValueType.NUMBER,
+        }
+    )
+
+    category = models.ForeignKey(
+        Category,
+        verbose_name="دسته",
+        on_delete=models.PROTECT,
+        related_name="attribute_links",
+    )
+    attribute = models.ForeignKey(
+        Attribute,
+        verbose_name="ویژگی",
+        on_delete=models.PROTECT,
+        related_name="category_links",
+    )
+    role = models.CharField(
+        "نقش", max_length=10, choices=Role.choices, default=Role.SPEC
+    )
+    is_required = models.BooleanField("اجباری", default=False)
+    is_filterable = models.BooleanField("قابل فیلتر", default=False)
+    sort_order = models.PositiveIntegerField("ترتیب نمایش", default=0)
+    is_active = models.BooleanField("فعال", default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["sort_order", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["category", "attribute"], name="uniq_category_attribute"
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.category.slug}: {self.attribute.code} ({self.role})"
