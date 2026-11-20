@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import admin_views, category_attribute_views, category_views
+from . import admin_views, brand_views, category_attribute_views, category_views
 
 
 urlpatterns = [
@@ -10,9 +10,18 @@ urlpatterns = [
     path("admin/catalog/attributes/<int:attribute_id>/", admin_views.AttributeDetailView.as_view(), name="catalog-attribute-detail"),
     path("admin/catalog/attributes/<int:attribute_id>/options/", admin_views.OptionListCreateView.as_view(), name="catalog-option-list"),
     path("admin/catalog/attributes/<int:attribute_id>/options/<int:option_id>/", admin_views.OptionDetailView.as_view(), name="catalog-option-detail"),
+    # Category Urls:
     path("admin/catalog/categories/", category_views.CategoryListCreateView.as_view(), name="catalog-category-list"),
     path("admin/catalog/categories/<int:category_id>/", category_views.CategoryDetailView.as_view(), name="catalog-category-detail"),
     path("admin/catalog/categories/<int:category_id>/attributes/", category_attribute_views.CategoryAttributeListCreateView.as_view(), name="catalog-category-attribute-list"),
     path("admin/catalog/categories/<int:category_id>/attributes/<int:link_id>/", category_attribute_views.CategoryAttributeDetailView.as_view(), name="catalog-category-attribute-detail"),
     path("admin/catalog/categories/<int:category_id>/effective-attributes/", category_attribute_views.EffectiveCategoryAttributesView.as_view(), name="catalog-category-effective-attributes"),
+    # Brands Urls:
+    path("admin/catalog/brands/", brand_views.BrandListCreateView.as_view(), name="catalog-brand-list"),
+    path("admin/catalog/brands/<int:brand_id>/", brand_views.BrandDetailView.as_view(), name="catalog-brand-detail"),
+    path("admin/catalog/brand-requests/", brand_views.BrandRequestListView.as_view(), name="catalog-brand-request-list"),
+    path("admin/catalog/brand-requests/<int:request_id>/", brand_views.BrandRequestDetailView.as_view(), name="catalog-brand-request-detail"),
+    path("admin/catalog/brand-requests/<int:request_id>/approve/", brand_views.BrandRequestApproveView.as_view(), name="catalog-brand-request-approve"),
+    path("admin/catalog/brand-requests/<int:request_id>/reject/", brand_views.BrandRequestRejectView.as_view(), name="catalog-brand-request-reject"),
+
 ]
