@@ -1,6 +1,6 @@
 from .exceptions import CatalogItemNotFoundError
 from .models import CategoryAttribute
-from .services import _ancestor_ids
+from .categories.services import _ancestor_ids
 
 
 def _links():

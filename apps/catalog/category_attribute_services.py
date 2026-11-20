@@ -5,7 +5,7 @@ from apps.core.audit import log_event
 from .exceptions import CatalogValidationError
 from .models import CategoryAttribute
 from .common.service_helpers import _apply_changes, _check_changes
-from .services import _ancestor_ids, _descendant_ids
+from .categories.services import _ancestor_ids, _descendant_ids
 
 
 LINK_EDITABLE = {"role", "is_required", "is_filterable", "sort_order", "is_active"}

@@ -2,7 +2,8 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from . import category_selectors, services
+from . import category_selectors
+from .categories import services
 from .admin_views import _resolve_unit
 from .common.view_helpers import _check, _paginate, _parse_bool
 from .category_serializers import CategorySerializer, CategoryWriteSerializer
