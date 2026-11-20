@@ -7,9 +7,10 @@ from apps.access.factories import make_user
 from . import services
 from .factories import client_for, items, make_staff
 
-VIEW = "platform.catalog.category.view"
-MANAGE = "platform.catalog.category.manage"
-
+UNIT_VIEW = "platform.catalog.unit.view"
+UNIT_MANAGE = "platform.catalog.unit.manage"
+ATTR_VIEW = "platform.catalog.attribute.view"
+ATTR_MANAGE = "platform.catalog.attribute.manage"
 
 def _error_code(response):
     return response.data["error"]["code"]
@@ -17,7 +18,7 @@ def _error_code(response):
 
 class CatalogAdminApiTests(TestCase):
     def setUp(self):
-        self.admin = make_staff([VIEW, MANAGE])
+        self.admin = make_staff([UNIT_VIEW, UNIT_MANAGE, ATTR_VIEW, ATTR_MANAGE])
         self.client = client_for(self.admin)
         self.unit_list = reverse("catalog-unit-list")
         self.attr_list = reverse("catalog-attribute-list")
@@ -38,7 +39,7 @@ class CatalogAdminApiTests(TestCase):
         self.assertEqual(response.status_code, 403)
 
     def test_view_only_user_can_list_but_not_create(self):
-        viewer = client_for(make_staff([VIEW]))
+        viewer = client_for(make_staff([UNIT_VIEW, ATTR_VIEW]))
         self.assertEqual(viewer.get(self.unit_list).status_code, 200)
         response = viewer.post(self.unit_list, {"code": "box", "name": "جعبه"}, format="json")
         self.assertEqual(response.status_code, 403)

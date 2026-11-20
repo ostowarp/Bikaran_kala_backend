@@ -23,15 +23,16 @@ from .serializers import (
     UnitUpdateSerializer,
 )
 
-# موقتاً از دسترسی‌های دسته‌بندی استفاده می‌کنیم؛ بعداً می‌شود جدا کرد.
-VIEW_PERMISSION = "platform.catalog.category.view"
-MANAGE_PERMISSION = "platform.catalog.category.manage"
+
+# مجوز هر منبع: platform.catalog.<resource>.view  یا  .manage
+# واحدها: resource = "unit"  |  ویژگی‌ها و گزینه‌ها: resource = "attribute"
+UNIT = "unit"
+ATTRIBUTE = "attribute"
 
 
-def _check(request, *, write):
-    require_platform_permission(
-        request.user, MANAGE_PERMISSION if write else VIEW_PERMISSION
-    )
+def _check(request, resource, *, write):
+    action = "manage" if write else "view"
+    require_platform_permission(request.user, f"platform.catalog.{resource}.{action}")
 
 
 def _parse_bool(value, name):
@@ -70,14 +71,15 @@ def _resolve_unit(unit_id):
 
 # ---------- واحد ----------
 
+
 class UnitListCreateView(APIView):
     def get(self, request):
-        _check(request, write=False)
+        _check(request, UNIT, write=False)
         is_active = _parse_bool(request.query_params.get("is_active"), "is_active")
         return _paginate(request, selectors.list_units(is_active=is_active), UnitSerializer)
 
     def post(self, request):
-        _check(request, write=True)
+        _check(request, UNIT, write=True)
         serializer = UnitCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         unit = services.create_unit(actor=request.user, **serializer.validated_data)
@@ -86,11 +88,11 @@ class UnitListCreateView(APIView):
 
 class UnitDetailView(APIView):
     def get(self, request, unit_id):
-        _check(request, write=False)
+        _check(request, UNIT, write=False)
         return Response(UnitSerializer(selectors.get_unit(unit_id)).data)
 
     def patch(self, request, unit_id):
-        _check(request, write=True)
+        _check(request, UNIT, write=True)
         _reject_immutable(request.data, ["code"])
         unit = selectors.get_unit(unit_id)
         serializer = UnitUpdateSerializer(data=request.data)
@@ -103,16 +105,17 @@ class UnitDetailView(APIView):
 
 # ---------- ویژگی ----------
 
+
 class AttributeListCreateView(APIView):
     def get(self, request):
-        _check(request, write=False)
+        _check(request, ATTRIBUTE, write=False)
         is_active = _parse_bool(request.query_params.get("is_active"), "is_active")
         value_type = request.query_params.get("value_type") or None
         queryset = selectors.list_attributes(is_active=is_active, value_type=value_type)
         return _paginate(request, queryset, AttributeSerializer)
 
     def post(self, request):
-        _check(request, write=True)
+        _check(request, ATTRIBUTE, write=True)
         serializer = AttributeCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = dict(serializer.validated_data)
@@ -124,11 +127,11 @@ class AttributeListCreateView(APIView):
 
 class AttributeDetailView(APIView):
     def get(self, request, attribute_id):
-        _check(request, write=False)
+        _check(request, ATTRIBUTE, write=False)
         return Response(AttributeSerializer(selectors.get_attribute(attribute_id)).data)
 
     def patch(self, request, attribute_id):
-        _check(request, write=True)
+        _check(request, ATTRIBUTE, write=True)
         _reject_immutable(request.data, ["code", "value_type"])
         attribute = selectors.get_attribute(attribute_id)
         serializer = AttributeUpdateSerializer(data=request.data)
@@ -142,16 +145,17 @@ class AttributeDetailView(APIView):
 
 # ---------- گزینه ----------
 
+
 class OptionListCreateView(APIView):
     def get(self, request, attribute_id):
-        _check(request, write=False)
+        _check(request, ATTRIBUTE, write=False)
         attribute = selectors.get_attribute(attribute_id)
         is_active = _parse_bool(request.query_params.get("is_active"), "is_active")
         queryset = selectors.list_options(attribute, is_active=is_active)
         return _paginate(request, queryset, OptionSerializer)
 
     def post(self, request, attribute_id):
-        _check(request, write=True)
+        _check(request, ATTRIBUTE, write=True)
         attribute = selectors.get_attribute(attribute_id)
         serializer = OptionCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -163,12 +167,12 @@ class OptionListCreateView(APIView):
 
 class OptionDetailView(APIView):
     def get(self, request, attribute_id, option_id):
-        _check(request, write=False)
+        _check(request, ATTRIBUTE, write=False)
         attribute = selectors.get_attribute(attribute_id)
         return Response(OptionSerializer(selectors.get_option(attribute, option_id)).data)
 
     def patch(self, request, attribute_id, option_id):
-        _check(request, write=True)
+        _check(request, ATTRIBUTE, write=True)
         _reject_immutable(request.data, ["value", "attribute", "attribute_id"])
         attribute = selectors.get_attribute(attribute_id)
         option = selectors.get_option(attribute, option_id)
