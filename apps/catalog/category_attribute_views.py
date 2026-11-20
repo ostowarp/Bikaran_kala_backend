@@ -11,7 +11,7 @@ from .category_attribute_serializers import (
     CategoryAttributeUpdateSerializer,
     EffectiveCategoryAttributeSerializer,
 )
-from .category_attribute_services import (
+from .categories.attribute_services import  (
     add_category_attribute,
     update_category_attribute,
 )
