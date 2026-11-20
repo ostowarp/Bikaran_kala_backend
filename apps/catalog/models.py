@@ -87,3 +87,63 @@ class AttributeOption(models.Model):
 
     def __str__(self):
         return f"{self.attribute.code}: {self.label}"
+
+class Category(models.Model):
+    """دسته‌بندی سراسری سایت (درختی، حداکثر ۳ سطح). فقط ادمین پلتفرم مدیریتش می‌کند."""
+
+    MAX_DEPTH = 3
+
+    parent = models.ForeignKey(
+        "self",
+        verbose_name="والد",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="children",
+    )
+    name = models.CharField("نام", max_length=100)
+    slug = models.SlugField("نامک", max_length=100, unique=True)
+    icon = models.CharField("آیکون/ایموجی", max_length=50, blank=True)
+    description = models.TextField("توضیح", blank=True)
+    sort_order = models.PositiveIntegerField("ترتیب نمایش", default=0)
+
+    seo_title = models.CharField("عنوان سئو", max_length=120, blank=True)
+    seo_description = models.CharField("توضیح سئو", max_length=300, blank=True)
+    seo_keywords = models.CharField("کلیدواژه‌های سئو", max_length=255, blank=True)
+    noindex = models.BooleanField("عدم ایندکس در موتور جستجو", default=False)
+
+    is_active = models.BooleanField("فعال در سایت", default=True)
+    show_in_menu = models.BooleanField("نمایش در منوی اصلی", default=False)
+    is_featured = models.BooleanField("ویژه", default=False)
+
+    default_unit = models.ForeignKey(
+        Unit,
+        verbose_name="واحد پیش‌فرض",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="default_for_categories",
+    )
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["sort_order", "id"]
+        constraints = [
+            # در PostgreSQL مقدار NULL با NULL برابر حساب نمی‌شود؛
+            # برای همین یکتایی نام برای دسته‌های ریشه جدا تعریف شده است.
+            models.UniqueConstraint(
+                fields=["parent", "name"],
+                condition=models.Q(parent__isnull=False),
+                name="uniq_category_name_per_parent",
+            ),
+            models.UniqueConstraint(
+                fields=["name"],
+                condition=models.Q(parent__isnull=True),
+                name="uniq_root_category_name",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.name} ({self.slug})"
