@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import Category
+from apps.catalog.models import Category
 
 
 class CategoryWriteSerializer(serializers.Serializer):

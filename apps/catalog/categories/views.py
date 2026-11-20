@@ -2,12 +2,12 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from . import category_selectors
-from .categories import services
-from .admin_views import _resolve_unit
-from .common.view_helpers import _check, _paginate, _parse_bool
-from .category_serializers import CategorySerializer, CategoryWriteSerializer
-from .exceptions import CatalogItemNotFoundError, CatalogValidationError
+from apps.catalog.admin_views import _resolve_unit
+from apps.catalog.common.view_helpers import _check, _paginate, _parse_bool
+from apps.catalog.exceptions import CatalogItemNotFoundError, CatalogValidationError
+
+from . import selectors, services
+from .serializers import CategorySerializer, CategoryWriteSerializer
 
 CATEGORY = "category"
 
@@ -16,7 +16,7 @@ def _resolve_parent(parent_id):
     if parent_id is None:
         return None
     try:
-        return category_selectors.get_category(parent_id)
+        return selectors.get_category(parent_id)
     except CatalogItemNotFoundError:
         raise CatalogValidationError("دستهٔ والد وجود ندارد.")
 
@@ -38,7 +38,7 @@ class CategoryListCreateView(APIView):
             except ValueError:
                 raise CatalogValidationError("مقدار «parent» باید عدد یا root باشد.")
 
-        queryset = category_selectors.list_categories(
+        queryset = selectors.list_categories(
             is_active=is_active,
             parent_id=parent_id,
             root_only=root_only,
@@ -56,19 +56,19 @@ class CategoryListCreateView(APIView):
         category = services.create_category(
             actor=request.user, parent=parent, default_unit=default_unit, **data
         )
-        category = category_selectors.get_category(category.pk)
+        category = selectors.get_category(category.pk)
         return Response(CategorySerializer(category).data, status=status.HTTP_201_CREATED)
 
 
 class CategoryDetailView(APIView):
     def get(self, request, category_id):
         _check(request, CATEGORY, write=False)
-        category = category_selectors.get_category(category_id)
+        category = selectors.get_category(category_id)
         return Response(CategorySerializer(category).data)
 
     def patch(self, request, category_id):
         _check(request, CATEGORY, write=True)
-        category = category_selectors.get_category(category_id)
+        category = selectors.get_category(category_id)
         serializer = CategoryWriteSerializer(data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         changes = dict(serializer.validated_data)
@@ -77,5 +77,5 @@ class CategoryDetailView(APIView):
         if "default_unit_id" in changes:
             changes["default_unit"] = _resolve_unit(changes.pop("default_unit_id"))
         services.update_category(actor=request.user, category=category, **changes)
-        category = category_selectors.get_category(category_id)
+        category = selectors.get_category(category_id)
         return Response(CategorySerializer(category).data)
