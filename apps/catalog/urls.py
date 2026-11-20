@@ -1,6 +1,7 @@
 from django.urls import path
 
-from . import admin_views, category_views
+from . import admin_views, category_attribute_views, category_views
+
 
 urlpatterns = [
     path("admin/catalog/units/", admin_views.UnitListCreateView.as_view(), name="catalog-unit-list"),
@@ -11,4 +12,7 @@ urlpatterns = [
     path("admin/catalog/attributes/<int:attribute_id>/options/<int:option_id>/", admin_views.OptionDetailView.as_view(), name="catalog-option-detail"),
     path("admin/catalog/categories/", category_views.CategoryListCreateView.as_view(), name="catalog-category-list"),
     path("admin/catalog/categories/<int:category_id>/", category_views.CategoryDetailView.as_view(), name="catalog-category-detail"),
+    path("admin/catalog/categories/<int:category_id>/attributes/", category_attribute_views.CategoryAttributeListCreateView.as_view(), name="catalog-category-attribute-list"),
+    path("admin/catalog/categories/<int:category_id>/attributes/<int:link_id>/", category_attribute_views.CategoryAttributeDetailView.as_view(), name="catalog-category-attribute-detail"),
+    path("admin/catalog/categories/<int:category_id>/effective-attributes/", category_attribute_views.EffectiveCategoryAttributesView.as_view(), name="catalog-category-effective-attributes"),
 ]
