@@ -3,14 +3,14 @@ from django.test import TestCase
 from apps.access.factories import make_user
 from apps.core.models import AuditLog
 
-from . import services
-from .exceptions import (
+from apps.catalog import services
+from apps.catalog.exceptions import (
     CatalogValidationError,
     CodeAlreadyExistsError,
     DuplicateOptionError,
     ImmutableFieldError,
 )
-from .models import Attribute
+from apps.catalog.models import Attribute
 
 
 def _logs(action, target):

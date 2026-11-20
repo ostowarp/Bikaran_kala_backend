@@ -2,13 +2,13 @@ from django.test import TestCase
 
 from apps.core.models import AuditLog
 
-from . import services
-from .category_attribute_services import (
+from apps.catalog import services
+from apps.catalog.category_attribute_services import (
     add_category_attribute,
     update_category_attribute,
 )
-from .exceptions import CatalogValidationError, ImmutableFieldError
-from .models import Attribute, Category, CategoryAttribute
+from apps.catalog.exceptions import CatalogValidationError, ImmutableFieldError
+from apps.catalog.models import Attribute, Category, CategoryAttribute
 
 
 def cat(name, slug, parent=None):

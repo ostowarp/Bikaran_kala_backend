@@ -1,6 +1,6 @@
 from django.test import TestCase
 
-from .factories import client_for, make_staff
+from apps.catalog.factories import client_for, make_staff
 
 UNITS_URL = "/api/v1/admin/catalog/units/"
 ATTRIBUTES_URL = "/api/v1/admin/catalog/attributes/"

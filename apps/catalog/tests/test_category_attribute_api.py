@@ -1,8 +1,8 @@
 from django.test import TestCase
 from rest_framework.test import APIClient
 
-from .factories import client_for, items, make_staff
-from .models import Attribute, Category, CategoryAttribute
+from apps.catalog.factories import client_for, items, make_staff
+from apps.catalog.models import Attribute, Category, CategoryAttribute
 
 VIEW = "platform.catalog.category.view"
 MANAGE = "platform.catalog.category.manage"

@@ -1,8 +1,8 @@
 from django.test import TestCase
 from rest_framework.test import APIClient
 
-from .factories import client_for, items, make_staff
-from .models import Category, Unit
+from apps.catalog.factories import client_for, items, make_staff
+from apps.catalog.models import Category, Unit
 
 URL = "/api/v1/admin/catalog/categories/"
 VIEW = "platform.catalog.category.view"
