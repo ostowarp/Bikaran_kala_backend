@@ -4,7 +4,7 @@ from rest_framework.test import APIClient
 
 from apps.access.factories import make_user
 
-from apps.catalog import services
+from apps.catalog.attributes import services
 from apps.catalog.factories import client_for, items, make_staff
 
 UNIT_VIEW = "platform.catalog.unit.view"

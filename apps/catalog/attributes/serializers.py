@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import Attribute, AttributeOption, Unit
+from apps.catalog.models import Attribute, AttributeOption, Unit
 
 
 # ---------- واحد ----------

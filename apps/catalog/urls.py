@@ -1,8 +1,9 @@
 from django.urls import path
 
-from . import admin_views, brand_views, category_attribute_views, category_views
-
-
+from .attributes import views as admin_views
+from .categories import views as category_views
+from .categories import attribute_views as category_attribute_views
+from .brands import views as brand_views
 urlpatterns = [
     path("admin/catalog/units/", admin_views.UnitListCreateView.as_view(), name="catalog-unit-list"),
     path("admin/catalog/units/<int:unit_id>/", admin_views.UnitDetailView.as_view(), name="catalog-unit-detail"),

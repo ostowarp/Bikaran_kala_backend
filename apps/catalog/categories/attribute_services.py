@@ -2,14 +2,11 @@ from django.db import transaction
 
 from apps.core.audit import log_event
 
-from .exceptions import CatalogValidationError
-from .models import CategoryAttribute
-from .services import (
-    _ancestor_ids,
-    _apply_changes,
-    _check_changes,
-    _descendant_ids,
-)
+from apps.catalog.exceptions import CatalogValidationError
+from apps.catalog.models import CategoryAttribute
+from apps.catalog.common.service_helpers import _apply_changes, _check_changes
+from .services import _ancestor_ids, _descendant_ids
+
 
 LINK_EDITABLE = {"role", "is_required", "is_filterable", "sort_order", "is_active"}
 LINK_IMMUTABLE = {"category", "attribute"}

@@ -1,5 +1,5 @@
-from .exceptions import CatalogItemNotFoundError
-from .models import CategoryAttribute
+from apps.catalog.exceptions import CatalogItemNotFoundError
+from apps.catalog.models import CategoryAttribute
 from .services import _ancestor_ids
 
 

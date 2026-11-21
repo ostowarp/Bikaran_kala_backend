@@ -1,7 +1,7 @@
 from django.db.models import Count, Q
 
-from .exceptions import CatalogItemNotFoundError
-from .models import Category
+from apps.catalog.exceptions import CatalogItemNotFoundError
+from apps.catalog.models import Category
 
 
 def _categories():

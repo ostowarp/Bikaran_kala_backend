@@ -3,10 +3,12 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.access.permissions import require_platform_permission
+from . import selectors, services
+from apps.catalog.common.view_helpers import _check, _paginate, _parse_bool
+from apps.catalog.exceptions import CatalogValidationError
+from apps.catalog.models import BrandRequest
 
-from . import brand_selectors, services
-from .admin_views import _check, _paginate, _parse_bool
-from .brand_serializers import (
+from .serializers import (
     BrandCreateSerializer,
     BrandRequestApproveSerializer,
     BrandRequestRejectSerializer,
@@ -14,8 +16,6 @@ from .brand_serializers import (
     BrandSerializer,
     BrandUpdateSerializer,
 )
-from .exceptions import CatalogValidationError
-from .models import BrandRequest
 
 BRAND = "brand"
 BRAND_REQUEST = "brand_request"
@@ -44,7 +44,7 @@ class BrandListCreateView(APIView):
         _check(request, BRAND, write=False)
         is_active = _parse_bool(request.query_params.get("is_active"), "is_active")
         return _paginate(
-            request, brand_selectors.list_brands(is_active=is_active), BrandSerializer
+            request, selectors.list_brands(is_active=is_active), BrandSerializer
         )
 
     def post(self, request):
@@ -58,11 +58,11 @@ class BrandListCreateView(APIView):
 class BrandDetailView(APIView):
     def get(self, request, brand_id):
         _check(request, BRAND, write=False)
-        return Response(BrandSerializer(brand_selectors.get_brand(brand_id)).data)
+        return Response(BrandSerializer(selectors.get_brand(brand_id)).data)
 
     def patch(self, request, brand_id):
         _check(request, BRAND, write=True)
-        brand = brand_selectors.get_brand(brand_id)
+        brand = selectors.get_brand(brand_id)
         serializer = BrandUpdateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         brand = services.update_brand(
@@ -81,7 +81,7 @@ class BrandRequestListView(APIView):
         if status_value and status_value not in BrandRequest.Status.values:
             raise CatalogValidationError("مقدار «status» معتبر نیست.")
         store_id = _parse_int(request.query_params.get("store_id"), "store_id")
-        queryset = brand_selectors.list_brand_requests(
+        queryset = selectors.list_brand_requests(
             status=status_value, store_id=store_id
         )
         return _paginate(request, queryset, BrandRequestSerializer)
@@ -90,14 +90,14 @@ class BrandRequestListView(APIView):
 class BrandRequestDetailView(APIView):
     def get(self, request, request_id):
         _check(request, BRAND_REQUEST, write=False)
-        item = brand_selectors.get_brand_request(request_id)
+        item = selectors.get_brand_request(request_id)
         return Response(BrandRequestSerializer(item).data)
 
 
 class BrandRequestApproveView(APIView):
     def post(self, request, request_id):
         _check_review(request)
-        item = brand_selectors.get_brand_request(request_id)
+        item = selectors.get_brand_request(request_id)
         serializer = BrandRequestApproveSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         item = services.approve_brand_request(
@@ -109,7 +109,7 @@ class BrandRequestApproveView(APIView):
 class BrandRequestRejectView(APIView):
     def post(self, request, request_id):
         _check_review(request)
-        item = brand_selectors.get_brand_request(request_id)
+        item = selectors.get_brand_request(request_id)
         serializer = BrandRequestRejectSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         item = services.reject_brand_request(

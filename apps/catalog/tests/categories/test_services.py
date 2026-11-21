@@ -2,7 +2,7 @@ from django.test import TestCase
 
 from apps.core.models import AuditLog
 
-from apps.catalog import services
+from apps.catalog.categories import services
 from apps.catalog.exceptions import CatalogValidationError, CodeAlreadyExistsError
 from apps.catalog.models import Category, Unit
 

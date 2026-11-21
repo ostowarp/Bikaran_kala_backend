@@ -2,8 +2,8 @@ from django.test import TestCase
 
 from apps.core.models import AuditLog
 
-from apps.catalog import services
-from apps.catalog.category_attribute_services import (
+from apps.catalog.categories import services
+from apps.catalog.categories.attribute_services import (
     add_category_attribute,
     update_category_attribute,
 )

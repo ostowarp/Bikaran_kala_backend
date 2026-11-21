@@ -1,7 +1,7 @@
 from django.test import TestCase
 from django.urls import reverse
 
-from apps.catalog import services
+from apps.catalog.brands import services
 from apps.catalog.models import BrandRequest
 from apps.access.factories import make_store, make_user
 from apps.catalog.factories import client_for, items, make_staff

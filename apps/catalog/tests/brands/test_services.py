@@ -1,6 +1,6 @@
 from django.test import TestCase
 
-from apps.catalog import services
+from apps.catalog.brands import services
 from apps.catalog.exceptions import CatalogValidationError, CodeAlreadyExistsError
 from apps.catalog.models import Brand, BrandRequest
 from apps.core.models import AuditLog
