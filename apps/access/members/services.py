@@ -4,21 +4,21 @@
 from django.db import IntegrityError, transaction
 from apps.core.audit import log_event
 
-from .checks import (
+from apps.access.checks import (
     get_user_platform_permission_codes,
     get_user_store_permission_codes,
     is_store_owner,
 )
-from .exceptions import (
+from apps.access.exceptions import (
     InvalidRoleError,
     MemberAlreadyExistsError,
     MemberNotFoundError,
     OwnerCannotBeMemberError,
     PrivilegeEscalationError,
 )
-from .models import PlatformMembership, StoreMembership
-from .registry.types import PLATFORM, STORE
-from .roles.services import assert_can_grant
+from apps.access.models import PlatformMembership, StoreMembership
+from apps.access.registry.types import PLATFORM, STORE
+from apps.access.roles.services import assert_can_grant
 
 
 def _role_codes(role):

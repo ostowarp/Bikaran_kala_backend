@@ -18,7 +18,7 @@ from .checks import (
     has_store_permission,
     is_store_owner,
 )
-from .member_services import (
+from .members.services import (
     add_store_member,
     deactivate_platform_member,
     deactivate_store_member,

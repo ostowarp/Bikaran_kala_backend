@@ -3,7 +3,7 @@ import json
 from django.test import TestCase
 
 from apps.access.factories import PASSWORD, make_store, make_store_role, make_user
-from apps.access.member_services import (
+from apps.access.members.services import (
     add_store_member,
     deactivate_platform_member,
     deactivate_store_member,

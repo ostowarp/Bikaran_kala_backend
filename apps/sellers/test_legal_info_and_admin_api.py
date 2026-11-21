@@ -2,7 +2,7 @@ from django.test import TestCase
 from rest_framework.test import APIClient
 
 from apps.access.factories import make_user
-from apps.access.member_services import set_platform_role
+from apps.access.members.services import set_platform_role
 from apps.access.models import Permission, Role
 from apps.access.registry.types import PLATFORM
 from apps.core.models import AuditLog
