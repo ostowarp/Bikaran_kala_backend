@@ -1,9 +1,9 @@
 """
 Selectorهای access: فقط خواندن، بدون تغییر دادن داده.
 """
-from django.db.models import Q
 
-from .models import Role, Scope, StoreMembership
+
+from .models import StoreMembership
 from .registry.catalog import ALL_MODULES
 from .registry.types import PLATFORM, STORE
 
@@ -16,14 +16,7 @@ def list_store_members(store):
     )
 
 
-def list_store_roles(store):
-    """نقش‌های آماده + نقش‌های اختصاصی همین فروشگاه (نه فروشگاه‌های دیگر)."""
-    return (
-        Role.objects.filter(scope=Scope.STORE)
-        .filter(Q(store__isnull=True) | Q(store=store))
-        .prefetch_related("permissions")
-        .order_by("-is_system", "name")
-    )
+
 
 
 def get_permission_catalog(scope):
