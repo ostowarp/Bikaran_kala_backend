@@ -5,7 +5,7 @@ Serializerهای access: فقط شکل ورودی و خروجی.
 from rest_framework import serializers
 
 from .models import Role, StoreMembership
-from .registry_types import PLATFORM, STORE
+from .registry.types import PLATFORM, STORE
 
 ROLE_NAME_MAX_LENGTH = Role._meta.get_field("name").max_length
 

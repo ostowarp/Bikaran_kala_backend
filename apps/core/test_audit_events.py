@@ -10,7 +10,7 @@ from apps.access.member_services import (
     set_platform_role,
 )
 from apps.access.models import Role
-from apps.access.registry_types import PLATFORM
+from apps.access.registry.types import PLATFORM
 from apps.access.role_services import (
     create_store_role,
     delete_store_role,

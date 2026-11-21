@@ -4,8 +4,8 @@ Selectorهای access: فقط خواندن، بدون تغییر دادن داد
 from django.db.models import Q
 
 from .models import Role, Scope, StoreMembership
-from .registry_catalog import ALL_MODULES
-from .registry_types import PLATFORM, STORE
+from .registry.catalog import ALL_MODULES
+from .registry.types import PLATFORM, STORE
 
 
 def list_store_members(store):

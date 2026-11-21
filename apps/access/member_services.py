@@ -17,7 +17,7 @@ from .exceptions import (
     PrivilegeEscalationError,
 )
 from .models import PlatformMembership, StoreMembership
-from .registry_types import PLATFORM, STORE
+from .registry.types import PLATFORM, STORE
 from .role_services import assert_can_grant
 
 

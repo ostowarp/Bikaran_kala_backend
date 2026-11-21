@@ -13,8 +13,8 @@ from .exceptions import (
 )
 from .factories import add_member, make_store, make_store_role, make_user
 from .models import Role, StoreMembership
-from .registry_catalog import expand_with_required
-from .registry_types import STORE
+from .registry.catalog import expand_with_required
+from .registry.types import STORE
 from .role_services import create_store_role, delete_store_role, update_store_role
 
 MANAGER_CODES = {"members.role.manage", "products.product.view"}

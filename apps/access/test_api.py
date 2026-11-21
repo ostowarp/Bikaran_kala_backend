@@ -13,8 +13,8 @@ from .factories import (
     make_user,
 )
 from .models import Role, StoreMembership
-from .registry_catalog import STORE_CODES, expand_with_required
-from .registry_types import STORE
+from .registry.catalog import STORE_CODES, expand_with_required
+from .registry.types import STORE
 
 MANAGER_CODES = {"members.role.manage", "products.product.view"}
 

@@ -4,10 +4,10 @@
 - ALL_PERMISSIONS: همه‌ی ۱۸۶ مجوز
 - expand_with_required(codes): مجوزهای لازم را خودکار به مجموعه اضافه می‌کند
 """
-from .registry_platform import PLATFORM_MODULES
-from .registry_store_a import STORE_MODULES_A
-from .registry_store_b import STORE_MODULES_B
-from .registry_types import PLATFORM, STORE
+from .platform import PLATFORM_MODULES
+from .store_a import STORE_MODULES_A
+from .store_b import STORE_MODULES_B
+from .types import PLATFORM, STORE
 
 ALL_MODULES = tuple(STORE_MODULES_A) + tuple(STORE_MODULES_B) + tuple(PLATFORM_MODULES)
 

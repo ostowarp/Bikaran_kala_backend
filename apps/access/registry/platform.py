@@ -3,7 +3,7 @@
 کد نهایی هر مجوز با platform. شروع می‌شود.
 علامت S یعنی مجوز حساس (پرخطر).
 """
-from .registry_types import PLATFORM, S, build_module
+from .types import PLATFORM, S, build_module
 
 PLATFORM_MODULES = (
     build_module(

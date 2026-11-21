@@ -19,7 +19,7 @@ from apps.access.factories import (
     make_user,
 )
 from apps.access.models import Role
-from apps.access.registry_types import PLATFORM, STORE
+from apps.access.registry.types import PLATFORM, STORE
 
 from .exceptions import InvalidPhoneError, InvitationNotPendingError
 from .models import Invitation, InvitationStatus

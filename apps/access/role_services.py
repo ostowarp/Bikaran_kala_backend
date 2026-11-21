@@ -14,8 +14,8 @@ from .exceptions import (
     RoleNameTakenError,
 )
 from .models import Permission, Role, StoreMembership
-from .registry_catalog import STORE_CODES, expand_with_required
-from .registry_types import STORE
+from .registry.catalog import STORE_CODES, expand_with_required
+from .registry.types import STORE
 
 
 def assert_can_grant(*, actor, store, codes):

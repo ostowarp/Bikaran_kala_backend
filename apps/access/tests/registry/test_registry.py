@@ -4,7 +4,7 @@
 """
 from django.test import SimpleTestCase
 
-from .registry_catalog import (
+from apps.access.registry.catalog import (
     ALL_MODULES,
     ALL_PERMISSIONS,
     EXTRA_REQUIRES,
@@ -14,8 +14,8 @@ from .registry_catalog import (
     STORE_CODES,
     expand_with_required,
 )
-from .registry_presets import PLATFORM_PRESETS, PRESET_ROLES, STORE_PRESETS
-from .registry_types import PLATFORM, STORE, S, build_module
+from apps.access.registry.presets import PLATFORM_PRESETS, PRESET_ROLES, STORE_PRESETS
+from apps.access.registry.types import PLATFORM, STORE, S, build_module
 
 
 def _preset(presets, name):

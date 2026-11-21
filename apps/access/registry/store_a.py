@@ -2,7 +2,7 @@
 فهرست مجوزهای فروشگاه — بخش اول (۸ بخش).
 علامت S یعنی مجوز حساس (پرخطر).
 """
-from .registry_types import STORE, S, build_module
+from .types import STORE, S, build_module
 
 STORE_MODULES_A = (
     build_module(

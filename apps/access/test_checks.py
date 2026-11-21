@@ -13,7 +13,7 @@ from .checks import (
 )
 from .exceptions import UnknownPermissionError
 from .factories import add_member, add_platform_member, make_store, make_user
-from .registry_catalog import PLATFORM_CODES, STORE_CODES, expand_with_required
+from .registry.catalog import PLATFORM_CODES, STORE_CODES, expand_with_required
 
 CASHIER_CODES = {"pos.session.view", "pos.sale.create"}
 
