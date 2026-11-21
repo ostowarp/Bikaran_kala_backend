@@ -4,8 +4,8 @@ from rest_framework import generics, serializers
 
 from apps.core.models import AuditLog
 
-from . import audit_selectors
-from .permissions import get_store_with_permission
+from . import selectors
+from apps.access.permissions import get_store_with_permission
 
 AUDIT_VIEW_PERMISSION = "audit.log.view"
 
@@ -54,6 +54,6 @@ class StoreAuditLogListView(generics.ListAPIView):
         store = get_store_with_permission(
             self.request.user, self.kwargs["store_id"], AUDIT_VIEW_PERMISSION
         )
-        return audit_selectors.list_store_audit_logs(
+        return selectors.list_store_audit_logs(
             store, action=self.request.query_params.get("action")
         )

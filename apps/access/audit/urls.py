@@ -1,6 +1,6 @@
 from django.urls import path
 
-from .audit_views import StoreAuditLogListView
+from .views import StoreAuditLogListView
 
 urlpatterns = [
     path(
