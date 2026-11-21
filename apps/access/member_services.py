@@ -18,7 +18,7 @@ from .exceptions import (
 )
 from .models import PlatformMembership, StoreMembership
 from .registry.types import PLATFORM, STORE
-from .role_services import assert_can_grant
+from .roles.services import assert_can_grant
 
 
 def _role_codes(role):

@@ -5,17 +5,17 @@ from django.db import IntegrityError, transaction
 from django.db.models import Q
 from apps.core.audit import log_event
 
-from .checks import get_user_store_permission_codes, is_store_owner
-from .exceptions import (
+from apps.access.checks import get_user_store_permission_codes, is_store_owner
+from apps.access.exceptions import (
     InvalidRoleError,
     PrivilegeEscalationError,
     RoleImmutableError,
     RoleInUseError,
     RoleNameTakenError,
 )
-from .models import Permission, Role, StoreMembership
-from .registry.catalog import STORE_CODES, expand_with_required
-from .registry.types import STORE
+from apps.access.models import Permission, Role, StoreMembership
+from apps.access.registry.catalog import STORE_CODES, expand_with_required
+from apps.access.registry.types import STORE
 
 
 def assert_can_grant(*, actor, store, codes):

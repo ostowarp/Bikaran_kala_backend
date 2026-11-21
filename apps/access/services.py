@@ -24,7 +24,7 @@ from .member_services import (
     deactivate_store_member,
     set_platform_role,
 )
-from .role_services import (
+from .roles.services import (
     assert_can_grant,
     create_store_role,
     delete_store_role,
