@@ -3,17 +3,9 @@ Selectorهای access: فقط خواندن، بدون تغییر دادن داد
 """
 
 
-from .models import StoreMembership
 from .registry.catalog import ALL_MODULES
 from .registry.types import PLATFORM, STORE
 
-
-def list_store_members(store):
-    return (
-        StoreMembership.objects.filter(store=store)
-        .select_related("user", "role")
-        .order_by("-created_at")
-    )
 
 
 
