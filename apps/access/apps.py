@@ -3,7 +3,7 @@ from django.db.models.signals import post_migrate
 
 
 def sync_on_migrate(sender, **kwargs):
-    from .sync import sync_permissions_and_presets
+    from .registry.sync import sync_permissions_and_presets
 
     sync_permissions_and_presets()
 

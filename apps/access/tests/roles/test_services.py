@@ -3,19 +3,19 @@
 """
 from django.test import TestCase
 
-from .checks import has_store_permission
-from .exceptions import (
+from apps.access.checks import has_store_permission
+from apps.access.exceptions import (
     InvalidRoleError,
     PrivilegeEscalationError,
     RoleImmutableError,
     RoleInUseError,
     RoleNameTakenError,
 )
-from .factories import add_member, make_store, make_store_role, make_user
-from .models import Role, StoreMembership
-from .registry_catalog import expand_with_required
-from .registry_types import STORE
-from .role_services import create_store_role, delete_store_role, update_store_role
+from apps.access.factories import add_member, make_store, make_store_role, make_user
+from apps.access.models import Role, StoreMembership
+from apps.access.registry.catalog import expand_with_required
+from apps.access.registry.types import STORE
+from apps.access.roles.services import create_store_role, delete_store_role, update_store_role
 
 MANAGER_CODES = {"members.role.manage", "products.product.view"}
 

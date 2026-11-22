@@ -10,8 +10,8 @@
 """
 from dataclasses import dataclass
 
-from .registry_catalog import ALL_PERMISSIONS, expand_with_required
-from .registry_types import PLATFORM, STORE
+from .catalog import ALL_PERMISSIONS, expand_with_required
+from .types import PLATFORM, STORE
 
 
 @dataclass(frozen=True)

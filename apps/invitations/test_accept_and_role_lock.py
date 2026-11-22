@@ -20,7 +20,7 @@ from apps.access.factories import (
     make_user,
 )
 from apps.access.models import StoreMembership
-from apps.access.role_services import delete_store_role
+from apps.access.roles.services import delete_store_role
 
 from .exceptions import (
     AccountAlreadyExistsError,

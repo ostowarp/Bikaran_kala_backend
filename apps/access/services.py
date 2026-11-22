@@ -3,8 +3,8 @@
 
 منطق اصلی در این فایل‌هاست:
   checks.py          نگهبان دسترسی
-  role_services.py   ساخت، ویرایش و حذف نقش
-  member_services.py اعضای فروشگاه و کارکنان پلتفرم
+  role/services.py   ساخت، ویرایش و حذف نقش
+  member/services.py اعضای فروشگاه و کارکنان پلتفرم
 
 بقیه‌ی برنامه (views، permissions و...) از همین‌جا import می‌کنند.
 """
@@ -18,13 +18,13 @@ from .checks import (
     has_store_permission,
     is_store_owner,
 )
-from .member_services import (
+from .members.services import (
     add_store_member,
     deactivate_platform_member,
     deactivate_store_member,
     set_platform_role,
 )
-from .role_services import (
+from .roles.services import (
     assert_can_grant,
     create_store_role,
     delete_store_role,

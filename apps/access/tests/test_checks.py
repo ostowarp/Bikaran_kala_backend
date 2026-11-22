@@ -4,16 +4,16 @@
 from django.contrib.auth.models import AnonymousUser
 from django.test import TestCase
 
-from .checks import (
+from apps.access.checks import (
     get_user_platform_permission_codes,
     get_user_store_permission_codes,
     has_platform_permission,
     has_store_access,
     has_store_permission,
 )
-from .exceptions import UnknownPermissionError
-from .factories import add_member, add_platform_member, make_store, make_user
-from .registry_catalog import PLATFORM_CODES, STORE_CODES, expand_with_required
+from apps.access.exceptions import UnknownPermissionError
+from apps.access.factories import add_member, add_platform_member, make_store, make_user
+from apps.access.registry.catalog import PLATFORM_CODES, STORE_CODES, expand_with_required
 
 CASHIER_CODES = {"pos.session.view", "pos.sale.create"}
 

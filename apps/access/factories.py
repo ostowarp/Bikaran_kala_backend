@@ -9,8 +9,8 @@ from apps.sellers.models import Seller
 from apps.stores.models import Store
 
 from .models import Permission, PlatformMembership, Role, StoreMembership
-from .registry_catalog import expand_with_required
-from .registry_types import PLATFORM, STORE
+from .registry.catalog import expand_with_required
+from .registry.types import PLATFORM, STORE
 
 PASSWORD = "Str0ng-pass-123"
 _counter = count(1)

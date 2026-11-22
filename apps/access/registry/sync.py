@@ -9,9 +9,9 @@
 """
 from django.db import transaction
 
-from .models import Permission, PlatformMembership, Role, StoreMembership
-from .registry_catalog import PERMISSIONS_BY_CODE
-from .registry_presets import PRESET_ROLES
+from apps.access.models import Permission, PlatformMembership, Role, StoreMembership
+from .catalog import PERMISSIONS_BY_CODE
+from .presets import PRESET_ROLES
 
 
 def _sync_permissions():

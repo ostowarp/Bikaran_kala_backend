@@ -4,10 +4,9 @@ from .views import (
     MyPlatformPermissionsView,
     MyStorePermissionsView,
     PermissionCatalogView,
-    StoreMemberListView,
-    StoreRoleDetailView,
-    StoreRoleListView,
 )
+from .roles.views import StoreRoleDetailView, StoreRoleListView
+from .members.views import StoreMemberListView
 
 urlpatterns = [
     path(

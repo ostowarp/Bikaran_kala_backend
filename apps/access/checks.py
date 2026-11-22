@@ -9,7 +9,7 @@
 """
 from .exceptions import UnknownPermissionError
 from .models import PlatformMembership, StoreMembership
-from .registry_catalog import PLATFORM_CODES, STORE_CODES
+from .registry.catalog import PLATFORM_CODES, STORE_CODES
 
 
 def _is_active_user(user):

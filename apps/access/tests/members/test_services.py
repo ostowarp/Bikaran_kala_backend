@@ -5,24 +5,24 @@ from itertools import count
 
 from django.test import TestCase
 
-from .checks import has_platform_permission, has_store_access, has_store_permission
-from .exceptions import (
+from apps.access.checks import has_platform_permission, has_store_access, has_store_permission
+from apps.access.exceptions import (
     InvalidRoleError,
     MemberAlreadyExistsError,
     MemberNotFoundError,
     OwnerCannotBeMemberError,
     PrivilegeEscalationError,
 )
-from .factories import add_member, add_platform_member, make_store, make_store_role, make_user
-from .member_services import (
+from apps.access.factories import add_member, add_platform_member, make_store, make_store_role, make_user
+from apps.access.members.services import (
     add_store_member,
     deactivate_platform_member,
     deactivate_store_member,
     set_platform_role,
 )
-from .models import Permission, PlatformMembership, Role, StoreMembership
-from .registry_catalog import expand_with_required
-from .registry_types import PLATFORM, STORE
+from apps.access.models import Permission, PlatformMembership, Role, StoreMembership
+from apps.access.registry.catalog import expand_with_required
+from apps.access.registry.types import PLATFORM, STORE
 
 _names = count(1)
 

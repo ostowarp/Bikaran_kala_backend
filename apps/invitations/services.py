@@ -19,9 +19,9 @@ from apps.access.exceptions import (
     MemberAlreadyExistsError,
     OwnerCannotBeMemberError,
 )
-from apps.access.member_services import add_store_member
+from apps.access.members.services import add_store_member
 from apps.access.models import Scope, StoreMembership
-from apps.access.role_services import assert_can_grant
+from apps.access.roles.services import assert_can_grant
 from apps.core.audit import log_event
 from apps.accounts.identifiers import (
     normalize_phone_number,
