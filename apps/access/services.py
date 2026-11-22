@@ -3,8 +3,8 @@
 
 منطق اصلی در این فایل‌هاست:
   checks.py          نگهبان دسترسی
-  role_services.py   ساخت، ویرایش و حذف نقش
-  member_services.py اعضای فروشگاه و کارکنان پلتفرم
+  role/services.py   ساخت، ویرایش و حذف نقش
+  member/services.py اعضای فروشگاه و کارکنان پلتفرم
 
 بقیه‌ی برنامه (views، permissions و...) از همین‌جا import می‌کنند.
 """
