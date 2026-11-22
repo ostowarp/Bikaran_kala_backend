@@ -27,5 +27,6 @@ urlpatterns = [
     path("admin/catalog/brand-requests/<int:request_id>/reject/", brand_views.BrandRequestRejectView.as_view(), name="catalog-brand-request-reject"),
     # Brand list for logged-in users:
     path("catalog/brands/", seller_brand_views.SellerBrandListView.as_view(), name="seller-brand-list"),
+    path("stores/<int:store_id>/brand-requests/", seller_brand_views.StoreBrandRequestListCreateView.as_view(), name="store-brand-request-list"),
 
 ]
