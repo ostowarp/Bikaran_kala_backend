@@ -5,16 +5,16 @@ from django.test import TestCase
 from django.urls import reverse
 from rest_framework.test import APIClient
 
-from .factories import (
+from apps.access.factories import (
     add_member,
     add_platform_member,
     make_store,
     make_store_role,
     make_user,
 )
-from .models import Role, StoreMembership
-from .registry.catalog import STORE_CODES, expand_with_required
-from .registry.types import STORE
+from apps.access.models import Role, StoreMembership
+from apps.access.registry.catalog import STORE_CODES, expand_with_required
+from apps.access.registry.types import STORE
 
 MANAGER_CODES = {"members.role.manage", "products.product.view"}
 
