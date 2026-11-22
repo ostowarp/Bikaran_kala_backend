@@ -3,10 +3,12 @@ from apps.catalog.models import Brand, BrandRequest
 
 
 
-def list_brands(*, is_active=None):
+def list_brands(*, is_active=None, search=None):
     queryset = Brand.objects.all()
     if is_active is not None:
         queryset = queryset.filter(is_active=is_active)
+    if search:
+        queryset = queryset.filter(name__icontains=search)
     return queryset
 
 

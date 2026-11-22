@@ -60,3 +60,21 @@ class BrandRequestApproveSerializer(serializers.Serializer):
 
 class BrandRequestRejectSerializer(serializers.Serializer):
     reason = serializers.CharField(max_length=255)
+
+
+
+class SellerBrandRequestSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = BrandRequest
+        fields = [
+            "id", "proposed_name", "logo_url", "short_description", "website",
+            "status", "rejection_reason", "brand", "created_at",
+        ]
+        read_only_fields = fields
+
+
+class SellerBrandRequestCreateSerializer(serializers.Serializer):
+    proposed_name = serializers.CharField(max_length=100)
+    logo_url = serializers.CharField(max_length=500, required=False, allow_blank=True, default="")
+    short_description = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
+    website = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
