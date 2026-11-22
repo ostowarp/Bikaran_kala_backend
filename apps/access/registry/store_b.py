@@ -107,4 +107,17 @@ STORE_MODULES_B = (
             ("log.export", "خروجی گزارش فعالیت‌ها", S),
         ),
     ),
+    build_module(
+        STORE,
+        "pricing",
+        "قیمت‌گذاری و مالیات",
+        (
+            ("tax_class.view", "مشاهده طبقه‌های مالیاتی"),
+            ("tax_class.manage", "مدیریت طبقه‌های مالیاتی", S),
+            ("tax_rate.view", "مشاهده نرخ‌های مالیات"),
+            ("tax_rate.manage", "ثبت نرخ مالیات", S),
+            ("settings.view", "مشاهده تنظیمات قیمت‌گذاری"),
+            ("settings.update", "ویرایش تنظیمات قیمت‌گذاری", S),
+        ),
+    ),
 )
