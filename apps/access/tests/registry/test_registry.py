@@ -27,13 +27,13 @@ def _preset(presets, name):
 
 class CatalogTests(SimpleTestCase):
     def test_total_counts(self):
-        self.assertEqual(len(ALL_PERMISSIONS), 192)
-        self.assertEqual(len(STORE_CODES), 123)
-        self.assertEqual(len(PLATFORM_CODES), 69)
+        self.assertEqual(len(ALL_PERMISSIONS), 202)
+        self.assertEqual(len(STORE_CODES), 129)
+        self.assertEqual(len(PLATFORM_CODES), 73)
 
     def test_module_counts(self):
-        self.assertEqual(len([m for m in ALL_MODULES if m.scope == STORE]), 15)
-        self.assertEqual(len([m for m in ALL_MODULES if m.scope == PLATFORM]), 12)
+        self.assertEqual(len([m for m in ALL_MODULES if m.scope == STORE]), 16)
+        self.assertEqual(len([m for m in ALL_MODULES if m.scope == PLATFORM]), 13)
 
     def test_codes_are_unique(self):
         codes = [p.code for p in ALL_PERMISSIONS]
@@ -151,6 +151,28 @@ class PresetTests(SimpleTestCase):
             self.assertNotIn(code, manager.codes)
         # هیچ مجوزی از بخش گزارش فعالیت‌ها نباید داشته باشد
         self.assertFalse([c for c in manager.codes if c.startswith("audit.")])
+    
+    def test_pricing_permissions_in_presets(self):
+        manager = _preset(STORE_PRESETS, "مدیر فروشگاه")
+        self.assertNotIn("pricing.settings.update", manager.codes)
+        self.assertIn("pricing.tax_rate.manage", manager.codes)
+
+        accountant = _preset(STORE_PRESETS, "حسابدار")
+        self.assertIn("pricing.tax_class.manage", accountant.codes)
+        self.assertIn("pricing.tax_rate.manage", accountant.codes)
+        self.assertIn("pricing.settings.view", accountant.codes)
+        self.assertNotIn("pricing.settings.update", accountant.codes)
+
+        product_manager = _preset(STORE_PRESETS, "مسئول محصولات")
+        self.assertIn("pricing.tax_class.view", product_manager.codes)
+        self.assertNotIn("pricing.tax_class.manage", product_manager.codes)
+
+        observer = _preset(STORE_PRESETS, "ناظر فروشگاه")
+        self.assertIn("pricing.tax_rate.view", observer.codes)
+        self.assertFalse(observer.codes & SENSITIVE_CODES)
+
+        platform_admin = _preset(PLATFORM_PRESETS, "مدیر پلتفرم")
+        self.assertIn("platform.pricing.currency.manage", platform_admin.codes)
 
     def test_platform_admin_has_everything(self):
         admin = _preset(PLATFORM_PRESETS, "مدیر پلتفرم")

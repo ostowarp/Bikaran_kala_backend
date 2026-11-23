@@ -1,0 +1,198 @@
+from django.conf import settings
+from django.db import models
+
+
+class Currency(models.Model):
+    """ارز: ریال (پایه)، دلار، درهم، ... (سراسری)."""
+
+    code = models.CharField("کد ارز", max_length=10, unique=True)
+    name = models.CharField("نام", max_length=100)
+    symbol = models.CharField("نماد", max_length=10, blank=True)
+    decimal_places = models.PositiveSmallIntegerField("تعداد رقم اعشار", default=2)
+    is_base = models.BooleanField("ارز پایه", default=False)
+    is_active = models.BooleanField("فعال", default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "ارز"
+        verbose_name_plural = "ارزها"
+        ordering = ["-is_base", "code"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["is_base"],
+                condition=models.Q(is_base=True),
+                name="pricing_single_base_currency",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.name} ({self.code})"
+
+
+class ExchangeRate(models.Model):
+    """نرخ ارز نسبت به ریال (سراسری، فقط‌افزودنی)."""
+
+    currency = models.ForeignKey(
+        Currency,
+        verbose_name="ارز",
+        on_delete=models.PROTECT,
+        related_name="rates",
+    )
+    rate_to_irr = models.DecimalField("نرخ به ریال", max_digits=18, decimal_places=4)
+    effective_from = models.DateTimeField("شروع اعتبار")
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="ثبت‌کننده",
+        on_delete=models.PROTECT,
+        related_name="created_exchange_rates",
+    )
+    note = models.CharField("یادداشت", max_length=255, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "نرخ ارز"
+        verbose_name_plural = "نرخ‌های ارز"
+        ordering = ["-effective_from", "-id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["currency", "effective_from"],
+                name="pricing_unique_rate_per_currency_time",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(rate_to_irr__gt=0),
+                name="pricing_exchange_rate_positive",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.currency.code} = {self.rate_to_irr} ({self.effective_from:%Y-%m-%d %H:%M})"
+
+
+class TaxClass(models.Model):
+    """طبقهٔ مالیاتی مخصوص هر فروشگاه (حذف نمی‌شود، فقط غیرفعال)."""
+
+    store = models.ForeignKey(
+        "stores.Store",
+        verbose_name="فروشگاه",
+        on_delete=models.PROTECT,
+        related_name="tax_classes",
+    )
+    name = models.CharField("نام", max_length=100)
+    description = models.CharField("توضیح", max_length=255, blank=True)
+    is_active = models.BooleanField("فعال", default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "طبقهٔ مالیاتی"
+        verbose_name_plural = "طبقه‌های مالیاتی"
+        ordering = ["name", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["store", "name"],
+                name="pricing_unique_tax_class_name_per_store",
+            ),
+        ]
+
+    def __str__(self):
+        return self.name
+
+
+class TaxRate(models.Model):
+    """درصد مالیات یک طبقه برای فروش حضوری و آنلاین، با تاریخ شروع (فقط‌افزودنی)."""
+
+    tax_class = models.ForeignKey(
+        TaxClass,
+        verbose_name="طبقهٔ مالیاتی",
+        on_delete=models.PROTECT,
+        related_name="rates",
+    )
+    rate_percent_in_store = models.DecimalField(
+        "درصد مالیات حضوری", max_digits=5, decimal_places=2
+    )
+    rate_percent_online = models.DecimalField(
+        "درصد مالیات آنلاین", max_digits=5, decimal_places=2
+    )
+    effective_from = models.DateTimeField("شروع اعتبار")
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="ثبت‌کننده",
+        on_delete=models.PROTECT,
+        related_name="created_tax_rates",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "نرخ مالیات"
+        verbose_name_plural = "نرخ‌های مالیات"
+        ordering = ["-effective_from", "-id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tax_class", "effective_from"],
+                name="pricing_unique_tax_rate_per_class_time",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    rate_percent_in_store__gte=0,
+                    rate_percent_in_store__lte=100,
+                ),
+                name="pricing_tax_rate_in_store_range",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    rate_percent_online__gte=0,
+                    rate_percent_online__lte=100,
+                ),
+                name="pricing_tax_rate_online_range",
+            ),
+        ]
+
+    def __str__(self):
+        return (
+            f"{self.tax_class.name}: حضوری {self.rate_percent_in_store}٪ "
+            f"، آنلاین {self.rate_percent_online}٪"
+        )
+
+class StorePricingSettings(models.Model):
+    """تنظیمات قیمت‌گذاری هر فروشگاه (یک ردیف برای هر فروشگاه)."""
+
+    store = models.OneToOneField(
+        "stores.Store",
+        verbose_name="فروشگاه",
+        on_delete=models.PROTECT,
+        related_name="pricing_settings",
+    )
+    reprice_enabled = models.BooleanField("بازقیمت‌گذاری خودکار", default=True)
+    reprice_interval_days = models.PositiveSmallIntegerField(
+        "فاصلهٔ بازقیمت‌گذاری (روز)", default=7
+    )
+    rounding_unit = models.PositiveIntegerField("واحد گرد کردن (ریال)", default=1000)
+    prices_include_tax = models.BooleanField("قیمت‌ها شامل مالیات است", default=False)
+    default_tax_class = models.ForeignKey(
+        TaxClass,
+        verbose_name="طبقهٔ مالیاتی پیش‌فرض",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "تنظیمات قیمت‌گذاری فروشگاه"
+        verbose_name_plural = "تنظیمات قیمت‌گذاری فروشگاه‌ها"
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(reprice_interval_days__gte=1),
+                name="pricing_reprice_interval_min_1",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(rounding_unit__gte=1),
+                name="pricing_rounding_unit_min_1",
+            ),
+        ]
+
+    def __str__(self):
+        return f"تنظیمات قیمت‌گذاری {self.store.name}"

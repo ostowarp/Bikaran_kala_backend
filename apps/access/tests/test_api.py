@@ -40,21 +40,21 @@ class CatalogApiTests(TestCase):
         response = self.client.get(self.url, {"scope": "store"})
         self.assertEqual(response.status_code, 200)
         modules = response.json()
-        self.assertEqual(len(modules), 15)
-        self.assertEqual(sum(len(m["permissions"]) for m in modules), 123)
+        self.assertEqual(len(modules), 16)
+        self.assertEqual(sum(len(m["permissions"]) for m in modules), 129)
         self.assertEqual(modules[0]["code"], "store")
 
     def test_platform_catalog(self):
         response = self.client.get(self.url, {"scope": "platform"})
         self.assertEqual(response.status_code, 200)
         modules = response.json()
-        self.assertEqual(len(modules), 12)
-        self.assertEqual(sum(len(m["permissions"]) for m in modules), 69)
+        self.assertEqual(len(modules), 13)
+        self.assertEqual(sum(len(m["permissions"]) for m in modules), 73)
 
     def test_default_scope_is_store(self):
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.json()), 15)
+        self.assertEqual(len(response.json()), 16)
 
     def test_invalid_scope_is_400(self):
         response = self.client.get(self.url, {"scope": "bad"})

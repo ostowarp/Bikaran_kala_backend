@@ -159,4 +159,15 @@ PLATFORM_MODULES = (
             ("data.export", "خروجی گرفتن از داده‌ها", S),
         ),
     ),
+    build_module(
+        PLATFORM,
+        "pricing",
+        "ارز و نرخ ارز",
+        (
+            ("currency.view", "مشاهده ارزها"),
+            ("currency.manage", "مدیریت ارزها", S),
+            ("exchange_rate.view", "مشاهده نرخ ارزها"),
+            ("exchange_rate.manage", "ثبت نرخ ارز", S),
+        ),
+    ),
 )
