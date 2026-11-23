@@ -54,6 +54,9 @@ INSTALLED_APPS = [
 
     # catalog and category
     "apps.catalog",
+
+    # pricing app
+    "apps.pricing",
 ]
 
 MIDDLEWARE = [
