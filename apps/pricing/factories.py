@@ -48,11 +48,18 @@ def make_tax_class(store=None, name=None, **kwargs):
 
 
 def make_tax_rate(
-    tax_class=None, rate_percent=Decimal("10"), effective_from=None, created_by=None
+    tax_class=None,
+    rate_percent_in_store=Decimal("10"),
+    rate_percent_online=None,
+    effective_from=None,
+    created_by=None,
 ):
+    if rate_percent_online is None:
+        rate_percent_online = rate_percent_in_store
     return TaxRate.objects.create(
         tax_class=tax_class or make_tax_class(),
-        rate_percent=rate_percent,
+        rate_percent_in_store=rate_percent_in_store,
+        rate_percent_online=rate_percent_online,
         effective_from=effective_from or timezone.now() - timedelta(minutes=1),
         created_by=created_by or make_user(),
     )

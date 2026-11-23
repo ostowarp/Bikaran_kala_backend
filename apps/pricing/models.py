@@ -100,7 +100,7 @@ class TaxClass(models.Model):
 
 
 class TaxRate(models.Model):
-    """درصد مالیات یک طبقه با تاریخ شروع (فقط‌افزودنی)."""
+    """درصد مالیات یک طبقه برای فروش حضوری و آنلاین، با تاریخ شروع (فقط‌افزودنی)."""
 
     tax_class = models.ForeignKey(
         TaxClass,
@@ -108,7 +108,12 @@ class TaxRate(models.Model):
         on_delete=models.PROTECT,
         related_name="rates",
     )
-    rate_percent = models.DecimalField("درصد مالیات", max_digits=5, decimal_places=2)
+    rate_percent_in_store = models.DecimalField(
+        "درصد مالیات حضوری", max_digits=5, decimal_places=2
+    )
+    rate_percent_online = models.DecimalField(
+        "درصد مالیات آنلاین", max_digits=5, decimal_places=2
+    )
     effective_from = models.DateTimeField("شروع اعتبار")
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -128,14 +133,26 @@ class TaxRate(models.Model):
                 name="pricing_unique_tax_rate_per_class_time",
             ),
             models.CheckConstraint(
-                condition=models.Q(rate_percent__gte=0, rate_percent__lte=100),
-                name="pricing_tax_rate_between_0_100",
+                condition=models.Q(
+                    rate_percent_in_store__gte=0,
+                    rate_percent_in_store__lte=100,
+                ),
+                name="pricing_tax_rate_in_store_range",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    rate_percent_online__gte=0,
+                    rate_percent_online__lte=100,
+                ),
+                name="pricing_tax_rate_online_range",
             ),
         ]
 
     def __str__(self):
-        return f"{self.tax_class.name}: {self.rate_percent}%"
-
+        return (
+            f"{self.tax_class.name}: حضوری {self.rate_percent_in_store}٪ "
+            f"، آنلاین {self.rate_percent_online}٪"
+        )
 
 class StorePricingSettings(models.Model):
     """تنظیمات قیمت‌گذاری هر فروشگاه (یک ردیف برای هر فروشگاه)."""

@@ -49,46 +49,91 @@ class TaxRateModelTests(TestCase):
     def test_same_time_for_different_classes_is_allowed(self):
         moment = timezone.now() - timedelta(hours=1)
 
-        first = make_tax_rate(
-            tax_class=make_tax_class(),
-            effective_from=moment,
-        )
-        second = make_tax_rate(
-            tax_class=make_tax_class(),
-            effective_from=moment,
-        )
+        first = make_tax_rate(tax_class=make_tax_class(), effective_from=moment)
+        second = make_tax_rate(tax_class=make_tax_class(), effective_from=moment)
 
         self.assertNotEqual(first.tax_class_id, second.tax_class_id)
 
-    def test_rate_must_be_between_zero_and_one_hundred(self):
+    def test_in_store_and_online_rates_are_stored_separately(self):
+        rate = make_tax_rate(
+            tax_class=make_tax_class(),
+            rate_percent_in_store=Decimal("9"),
+            rate_percent_online=Decimal("10"),
+        )
+        rate.refresh_from_db()
+
+        self.assertEqual(rate.rate_percent_in_store, Decimal("9.00"))
+        self.assertEqual(rate.rate_percent_online, Decimal("10.00"))
+
+    def test_in_store_rate_must_be_between_zero_and_one_hundred(self):
         tax_class = make_tax_class()
         now = timezone.now()
 
         zero = make_tax_rate(
             tax_class=tax_class,
-            rate_percent=Decimal("0"),
+            rate_percent_in_store=Decimal("0"),
+            rate_percent_online=Decimal("10"),
             effective_from=now - timedelta(days=4),
         )
         maximum = make_tax_rate(
             tax_class=tax_class,
-            rate_percent=Decimal("100"),
+            rate_percent_in_store=Decimal("100"),
+            rate_percent_online=Decimal("10"),
             effective_from=now - timedelta(days=3),
         )
 
-        self.assertEqual(zero.rate_percent, Decimal("0.00"))
-        self.assertEqual(maximum.rate_percent, Decimal("100.00"))
+        self.assertEqual(zero.rate_percent_in_store, Decimal("0.00"))
+        self.assertEqual(maximum.rate_percent_in_store, Decimal("100.00"))
 
         with self.assertRaises(IntegrityError), transaction.atomic():
             make_tax_rate(
                 tax_class=tax_class,
-                rate_percent=Decimal("100.01"),
+                rate_percent_in_store=Decimal("100.01"),
+                rate_percent_online=Decimal("10"),
                 effective_from=now - timedelta(days=2),
             )
 
         with self.assertRaises(IntegrityError), transaction.atomic():
             make_tax_rate(
                 tax_class=tax_class,
-                rate_percent=Decimal("-0.01"),
+                rate_percent_in_store=Decimal("-0.01"),
+                rate_percent_online=Decimal("10"),
+                effective_from=now - timedelta(days=1),
+            )
+
+    def test_online_rate_must_be_between_zero_and_one_hundred(self):
+        tax_class = make_tax_class()
+        now = timezone.now()
+
+        zero = make_tax_rate(
+            tax_class=tax_class,
+            rate_percent_in_store=Decimal("10"),
+            rate_percent_online=Decimal("0"),
+            effective_from=now - timedelta(days=4),
+        )
+        maximum = make_tax_rate(
+            tax_class=tax_class,
+            rate_percent_in_store=Decimal("10"),
+            rate_percent_online=Decimal("100"),
+            effective_from=now - timedelta(days=3),
+        )
+
+        self.assertEqual(zero.rate_percent_online, Decimal("0.00"))
+        self.assertEqual(maximum.rate_percent_online, Decimal("100.00"))
+
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            make_tax_rate(
+                tax_class=tax_class,
+                rate_percent_in_store=Decimal("10"),
+                rate_percent_online=Decimal("100.01"),
+                effective_from=now - timedelta(days=2),
+            )
+
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            make_tax_rate(
+                tax_class=tax_class,
+                rate_percent_in_store=Decimal("10"),
+                rate_percent_online=Decimal("-0.01"),
                 effective_from=now - timedelta(days=1),
             )
 
