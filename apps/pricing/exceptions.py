@@ -53,3 +53,9 @@ class TaxRateConflictError(APIException):
     status_code = status.HTTP_400_BAD_REQUEST
     default_detail = "برای این طبقه در همین زمان قبلاً نرخی ثبت شده است."
     default_code = "tax_rate_time_conflict"
+
+
+class CurrencyNotFoundError(APIException):
+    status_code = status.HTTP_404_NOT_FOUND
+    default_detail = "ارز پیدا نشد."
+    default_code = "currency_not_found"
