@@ -49,7 +49,7 @@ class CatalogApiTests(TestCase):
         self.assertEqual(response.status_code, 200)
         modules = response.json()
         self.assertEqual(len(modules), 13)
-        self.assertEqual(sum(len(m["permissions"]) for m in modules), 73)
+        self.assertEqual(sum(len(m["permissions"]) for m in modules), 75)
 
     def test_default_scope_is_store(self):
         response = self.client.get(self.url)

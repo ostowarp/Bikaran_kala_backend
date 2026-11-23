@@ -64,6 +64,8 @@ PLATFORM_MODULES = (
             ("brand_request.view", "مشاهده درخواست‌های برند"),
             ("brand_request.review", "تأیید یا رد درخواست برند", S),
             ("product.view", "مشاهده محصولات فروشندگان"),
+            ("product.create", "ایجاد محصول کاتالوگ"),
+            ("product.update", "ویرایش محصول کاتالوگ"),
             ("product.moderate", "بررسی و تأیید محصولات", S),
         ),
     ),

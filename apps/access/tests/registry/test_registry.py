@@ -27,9 +27,9 @@ def _preset(presets, name):
 
 class CatalogTests(SimpleTestCase):
     def test_total_counts(self):
-        self.assertEqual(len(ALL_PERMISSIONS), 202)
+        self.assertEqual(len(ALL_PERMISSIONS), 204)
         self.assertEqual(len(STORE_CODES), 129)
-        self.assertEqual(len(PLATFORM_CODES), 73)
+        self.assertEqual(len(PLATFORM_CODES), 75)
 
     def test_module_counts(self):
         self.assertEqual(len([m for m in ALL_MODULES if m.scope == STORE]), 16)
