@@ -10,9 +10,17 @@ from apps.catalog.models import (
 
 
 class OptionValueSerializer(serializers.ModelSerializer):
+    attribute_name = serializers.CharField(source="attribute.name", read_only=True)
+    option_label = serializers.CharField(source="option.label", read_only=True)
+    color_code = serializers.CharField(
+        source="option.color_code", read_only=True, allow_null=True
+    )
+
     class Meta:
         model = VariantOptionValue
-        fields = ["attribute", "option"]
+        fields = [
+            "attribute", "attribute_name", "option", "option_label", "color_code",
+        ]
         read_only_fields = fields
 
 

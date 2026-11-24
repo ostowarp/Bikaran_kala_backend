@@ -38,7 +38,11 @@ def _parse_status(value):
 
 def _with_details(product):
     prefetch_related_objects(
-        [product], "variants__option_values", "spec_values", "barcodes"
+        [product],
+        "variants__option_values__attribute",
+        "variants__option_values__option",
+        "spec_values",
+        "barcodes",
     )
     return product
 

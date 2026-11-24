@@ -187,3 +187,17 @@ class ProductDetailApiTests(TestCase):
         product = make_product(name="Alpha", store=store, created_by=owner)
         response = self.api.get(_detail(product.id))
         self.assertEqual(response.data["created_by_store_id"], store.id)
+    
+    def test_detail_option_values_include_names_and_color_code(self):
+        product = make_product(name="Alpha")
+        variant = make_variant(product, name="Red")
+        attribute = make_attribute(value_type="color")
+        option = make_option(attribute, color_code="#ff0000")
+        VariantOptionValue.objects.create(
+            variant=variant, attribute=attribute, option=option
+        )
+        response = self.api.get(_detail(product.id))
+        value = response.data["variants"][0]["option_values"][0]
+        self.assertEqual(value["attribute_name"], attribute.name)
+        self.assertEqual(value["option_label"], option.label)
+        self.assertEqual(value["color_code"], "#ff0000")

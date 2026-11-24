@@ -6,6 +6,7 @@ from .categories import attribute_views as category_attribute_views
 from .brands import views as brand_views
 from .brands import seller_views as seller_brand_views
 from .products import views as product_views
+from .products import variant_views
 urlpatterns = [
     path("admin/catalog/units/", admin_views.UnitListCreateView.as_view(), name="catalog-unit-list"),
     path("admin/catalog/units/<int:unit_id>/", admin_views.UnitDetailView.as_view(), name="catalog-unit-detail"),
@@ -35,6 +36,27 @@ urlpatterns = [
         "admin/catalog/products/<int:product_id>/approve/",
         product_views.ProductApproveView.as_view(),
         name="catalog-product-approve",
+    ),
+    
+    path(
+        "admin/catalog/products/<int:product_id>/variants/",
+        variant_views.VariantCreateView.as_view(),
+        name="catalog-variant-create",
+    ),
+    path(
+        "admin/catalog/variants/<int:variant_id>/",
+        variant_views.VariantDetailView.as_view(),
+        name="catalog-variant-detail",
+    ),
+    path(
+        "admin/catalog/variants/<int:variant_id>/options/",
+        variant_views.VariantOptionsView.as_view(),
+        name="catalog-variant-options",
+    ),
+    path(
+        "admin/catalog/variants/<int:variant_id>/set-default/",
+        variant_views.VariantSetDefaultView.as_view(),
+        name="catalog-variant-set-default",
     ),
 
 ]
