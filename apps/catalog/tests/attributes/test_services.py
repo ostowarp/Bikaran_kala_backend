@@ -10,7 +10,6 @@ from apps.catalog.exceptions import (
     DuplicateOptionError,
     ImmutableFieldError,
 )
-from apps.catalog.models import Attribute
 
 
 def _logs(action, target):
