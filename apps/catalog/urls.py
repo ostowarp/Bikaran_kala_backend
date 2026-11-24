@@ -5,6 +5,7 @@ from .categories import views as category_views
 from .categories import attribute_views as category_attribute_views
 from .brands import views as brand_views
 from .brands import seller_views as seller_brand_views
+from .products import views as product_views
 urlpatterns = [
     path("admin/catalog/units/", admin_views.UnitListCreateView.as_view(), name="catalog-unit-list"),
     path("admin/catalog/units/<int:unit_id>/", admin_views.UnitDetailView.as_view(), name="catalog-unit-detail"),
@@ -28,5 +29,7 @@ urlpatterns = [
     # Brand list for logged-in users:
     path("catalog/brands/", seller_brand_views.SellerBrandListView.as_view(), name="seller-brand-list"),
     path("stores/<int:store_id>/brand-requests/", seller_brand_views.StoreBrandRequestListCreateView.as_view(), name="store-brand-request-list"),
+    path("admin/catalog/products/", product_views.ProductListCreateView.as_view(), name="catalog-product-list"),
+    path("admin/catalog/products/<int:product_id>/", product_views.ProductDetailView.as_view(), name="catalog-product-detail"),
 
 ]
