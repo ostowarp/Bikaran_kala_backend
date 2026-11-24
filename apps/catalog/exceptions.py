@@ -30,3 +30,9 @@ class CatalogItemNotFoundError(APIException):
     status_code = status.HTTP_404_NOT_FOUND
     default_detail = "مورد درخواستی پیدا نشد."
     default_code = "catalog_item_not_found"
+
+
+class ProductNotEditableError(APIException):
+    status_code = status.HTTP_403_FORBIDDEN
+    default_detail = "این کالا در وضعیت فعلی قابل ویرایش نیست."
+    default_code = "product_not_editable"
