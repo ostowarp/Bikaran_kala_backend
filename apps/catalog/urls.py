@@ -31,5 +31,10 @@ urlpatterns = [
     path("stores/<int:store_id>/brand-requests/", seller_brand_views.StoreBrandRequestListCreateView.as_view(), name="store-brand-request-list"),
     path("admin/catalog/products/", product_views.ProductListCreateView.as_view(), name="catalog-product-list"),
     path("admin/catalog/products/<int:product_id>/", product_views.ProductDetailView.as_view(), name="catalog-product-detail"),
+    path(
+        "admin/catalog/products/<int:product_id>/approve/",
+        product_views.ProductApproveView.as_view(),
+        name="catalog-product-approve",
+    ),
 
 ]
