@@ -202,7 +202,7 @@ def set_default_variant(*, actor, store, variant):
     return variant
 
 
-def variant_problems(product):
+def _basic_variant_problems(product):
     """فهرست مشکل‌های ناقص‌بودن تنوع (متن فارسی). خالی یعنی مشکلی نیست."""
     active = list(product.variants.filter(is_active=True).prefetch_related("option_values"))
     if not active:
@@ -214,4 +214,32 @@ def variant_problems(product):
         if not variant.option_values.all():
             label = variant.name or f"شمارهٔ {variant.pk}"
             problems.append(f"واریانت {label} مقدار تنوع ندارد.")
+    return problems
+
+
+def variant_problems(product):
+    """مشکل‌های پایه و کمبود ویژگی‌های تنوعِ اجباریِ دسته (متن فارسی)."""
+    problems = _basic_variant_problems(product)
+    active = list(
+        product.variants.filter(is_active=True).prefetch_related("option_values")
+    )
+    if len(active) < 2 or product.category_id is None:
+        return problems
+    required = [
+        link.attribute
+        for link in effective_links(product.category)
+        if link.role == CategoryAttribute.Role.VARIANT and link.is_required
+    ]
+    if not required:
+        return problems
+    for variant in active:
+        have = {value.attribute_id for value in variant.option_values.all()}
+        if not have:
+            continue  # پیام «مقدار تنوع ندارد» قبلاً ثبت شده است
+        label = variant.name or f"شمارهٔ {variant.pk}"
+        for attribute in required:
+            if attribute.pk not in have:
+                problems.append(
+                    f"واریانت {label} مقدار «{attribute.name}» را ندارد."
+                )
     return problems
