@@ -9,6 +9,7 @@ from .products import views as product_views
 from .products import variant_views
 from .products import spec_views
 from .products import barcode_views
+from .products import seller_views as seller_product_views
 urlpatterns = [
     path("admin/catalog/units/", admin_views.UnitListCreateView.as_view(), name="catalog-unit-list"),
     path("admin/catalog/units/<int:unit_id>/", admin_views.UnitDetailView.as_view(), name="catalog-unit-detail"),
@@ -85,6 +86,23 @@ urlpatterns = [
         "admin/catalog/variants/<int:variant_id>/barcodes/<int:barcode_id>/",
         barcode_views.VariantBarcodeDetailView.as_view(),
         name="catalog-variant-barcode-detail",
+    ),
+    
+    # Seller products (read):
+    path(
+        "stores/<int:store_id>/catalog/products/",
+        seller_product_views.StoreProductListView.as_view(),
+        name="store-catalog-product-list",
+    ),
+    path(
+        "stores/<int:store_id>/catalog/products/by-barcode/",
+        seller_product_views.StoreProductByBarcodeView.as_view(),
+        name="store-catalog-product-by-barcode",
+    ),
+    path(
+        "stores/<int:store_id>/catalog/products/<int:product_id>/",
+        seller_product_views.StoreProductDetailView.as_view(),
+        name="store-catalog-product-detail",
     ),
 
 ]
