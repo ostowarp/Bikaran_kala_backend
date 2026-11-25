@@ -227,3 +227,21 @@ class BarcodeAuditTests(BarcodeTestBase):
         remove_barcode(actor=self.owner, store=self.store, barcode=barcode)
         log = AuditLog.objects.get(action="catalog.barcode_removed")
         self.assertEqual(log.metadata["code"], CODE_A)
+
+
+class AddBarcodePrimaryTests(BarcodeTestBase):
+    def test_new_primary_replaces_old_primary(self):
+        first = self.add(CODE_A)
+        second = self.add(CODE_B, variant=self.default, is_primary=True)
+        first_link = VariantBarcode.objects.get(variant=self.default, barcode=first)
+        second_link = VariantBarcode.objects.get(variant=self.default, barcode=second)
+        self.assertFalse(first_link.is_primary)
+        self.assertTrue(second_link.is_primary)
+
+    def test_second_barcode_is_not_primary_by_default(self):
+        first = self.add(CODE_A)
+        second = self.add(CODE_B, variant=self.default)
+        first_link = VariantBarcode.objects.get(variant=self.default, barcode=first)
+        second_link = VariantBarcode.objects.get(variant=self.default, barcode=second)
+        self.assertTrue(first_link.is_primary)
+        self.assertFalse(second_link.is_primary)

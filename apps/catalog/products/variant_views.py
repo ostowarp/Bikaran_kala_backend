@@ -19,7 +19,10 @@ def _variant_response(variant_id, *, status_code=status.HTTP_200_OK):
     """واریانت را تازه از دیتابیس می‌خواند تا مقدارهای ذخیره‌شده در پاسخ باشند."""
     variant = variant_selectors.get_variant_for_admin(variant_id)
     prefetch_related_objects(
-        [variant], "option_values__attribute", "option_values__option"
+        [variant],
+        "option_values__attribute",
+        "option_values__option",
+        "variant_barcodes__barcode",
     )
     return Response(VariantSerializer(variant).data, status=status_code)
 

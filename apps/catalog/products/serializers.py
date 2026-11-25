@@ -5,6 +5,7 @@ from apps.catalog.models import (
     CatalogProduct,
     ProductSpecValue,
     ProductVariant,
+    VariantBarcode,
     VariantOptionValue,
 )
 
@@ -24,12 +25,27 @@ class OptionValueSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class VariantBarcodeItemSerializer(serializers.ModelSerializer):
+    id = serializers.IntegerField(source="barcode_id", read_only=True)
+    code = serializers.CharField(source="barcode.code", read_only=True)
+
+    class Meta:
+        model = VariantBarcode
+        fields = ["id", "code", "is_primary"]
+        read_only_fields = fields
+
+
 class VariantSerializer(serializers.ModelSerializer):
     option_values = OptionValueSerializer(many=True, read_only=True)
+    barcodes = VariantBarcodeItemSerializer(
+        source="variant_barcodes", many=True, read_only=True
+    )
 
     class Meta:
         model = ProductVariant
-        fields = ["id", "name", "is_default", "is_active", "option_values"]
+        fields = [
+            "id", "name", "is_default", "is_active", "option_values", "barcodes",
+        ]
         read_only_fields = fields
 
 

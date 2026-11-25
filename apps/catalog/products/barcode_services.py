@@ -74,7 +74,7 @@ def _promote_first(variant_id):
 
 
 @transaction.atomic
-def add_barcode(*, actor, store, product, code, variant=None):
+def add_barcode(*, actor, store, product, code, variant=None, is_primary=False):
     """بارکد جدید برای کالا. کالای تک‌واریانتی خودکار به واریانتش وصل می‌شود."""
     product = _lock_product(store, product.pk)
     code = normalize_barcode(code)
@@ -91,7 +91,7 @@ def add_barcode(*, actor, store, product, code, variant=None):
         raise BarcodeAlreadyUsedError() from None
     target = variant if variant is not None else _single_variant(product)
     if target is not None:
-        _attach(target, barcode)
+        _attach(target, barcode, primary=is_primary)
     log_event(
         action="catalog.barcode_added",
         actor=actor,

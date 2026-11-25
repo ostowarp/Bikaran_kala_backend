@@ -43,6 +43,7 @@ def _with_details(product):
         "variants__option_values__option",
         "spec_values",
         "barcodes",
+        "variants__variant_barcodes__barcode",
     )
     return product
 
