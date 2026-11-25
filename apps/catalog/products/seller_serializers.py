@@ -23,7 +23,9 @@ _SELLER_FIELDS = [
 class SellerProductSerializer(ProductSerializer):
     """خروجی کالا برای فروشنده: بدون created_by_store_id، با is_mine و can_edit.
 
-    ویو باید store را در context بدهد: SellerProductSerializer(obj, context={"store": store})
+    ویو باید این دو کلید را در context بدهد:
+    - store: فروشگاه فعلی
+    - can_update: آیا کاربر مجوز products.product.update دارد؟
     """
 
     is_mine = serializers.SerializerMethodField()
@@ -40,6 +42,9 @@ class SellerProductSerializer(ProductSerializer):
         return obj.created_by_store_id == self._store_id()
 
     def get_can_edit(self, obj):
+        # سه شرط با هم: مجوز update، مال همین فروشگاه، وضعیت قابل‌ویرایش.
+        if not self.context.get("can_update", False):
+            return False
         return self.get_is_mine(obj) and obj.status in EDITABLE_STATUSES
 
 
