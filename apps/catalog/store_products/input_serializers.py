@@ -3,7 +3,7 @@ from rest_framework import serializers
 from apps.catalog.products.input_serializers import StrictSerializer
 from apps.pricing.models import Currency
 
-from .services import SKU_MAX
+from .services import SKU_MAX, WARRANTY_DAYS_MAX, WARRANTY_PROVIDER_MAX
 
 
 class StoreProductCreateSerializer(StrictSerializer):
@@ -16,6 +16,18 @@ class StoreProductCreateSerializer(StrictSerializer):
     barcode = serializers.CharField(
         max_length=32, required=False, allow_null=True, default=None
     )
+    tax_class_id = serializers.IntegerField(
+        min_value=1, required=False, allow_null=True
+    )
+    warranty_days = serializers.IntegerField(
+        min_value=0, max_value=WARRANTY_DAYS_MAX, required=False
+    )
+    warranty_provider = serializers.CharField(
+        max_length=WARRANTY_PROVIDER_MAX,
+        required=False,
+        allow_blank=True,
+        allow_null=True,
+    )
     store_category_ids = serializers.ListField(
         child=serializers.IntegerField(min_value=1),
         required=False,
@@ -27,6 +39,18 @@ class StoreProductCreateSerializer(StrictSerializer):
 class StoreProductUpdateSerializer(StrictSerializer):
     sku = serializers.CharField(max_length=SKU_MAX, required=False, allow_blank=True)
     is_active = serializers.BooleanField(required=False)
+    tax_class_id = serializers.IntegerField(
+        min_value=1, required=False, allow_null=True
+    )
+    warranty_days = serializers.IntegerField(
+        min_value=0, max_value=WARRANTY_DAYS_MAX, required=False
+    )
+    warranty_provider = serializers.CharField(
+        max_length=WARRANTY_PROVIDER_MAX,
+        required=False,
+        allow_blank=True,
+        allow_null=True,
+    )
     store_category_ids = serializers.ListField(
         child=serializers.IntegerField(min_value=1),
         required=False,

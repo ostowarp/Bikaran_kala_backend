@@ -16,6 +16,7 @@ from apps.catalog.products.seller_views import (
     UPDATE_PERMISSION,
     _store_for,
 )
+from apps.pricing.taxes.selectors import get_store_tax_class
 
 from . import category_selectors, category_services, selectors, services
 from .input_serializers import (
@@ -71,6 +72,13 @@ def _categories_from(store, data):
         return None
     return category_selectors.get_store_categories(store, ids)
 
+def _tax_class_from(store, tax_class_id):
+    """tax_class_id ورودی ⇒ کلاس همین فروشگاه؛ None ⇒ بدون کلاس.
+    کلاس فروشگاه دیگر یا ناموجود ⇒ ۴۰۴ (از خود get_store_tax_class).
+    """
+    if tax_class_id is None:
+        return None
+    return get_store_tax_class(store, tax_class_id)
 
 class StoreProductListCreateView(APIView):
     """GET: فهرست کالاهای همین فروشگاه (?search=، ?is_active=).
@@ -103,9 +111,16 @@ class StoreProductListCreateView(APIView):
         if data.get("store_category_ids"):
             _store_for(request, store_id, UPDATE_PERMISSION)
         categories = _categories_from(store, data)
+        tax_class = _tax_class_from(store, data.get("tax_class_id"))
         with transaction.atomic():
             created = services.add_store_product(
-                actor=request.user, store=store, variant=variant, sku=data["sku"]
+                actor=request.user,
+                store=store,
+                variant=variant,
+                sku=data["sku"],
+                tax_class=tax_class,
+                warranty_days=data.get("warranty_days", 0),
+                warranty_provider=data.get("warranty_provider", ""),
             )
             if categories:
                 category_services.set_product_categories(
@@ -149,6 +164,8 @@ class StoreProductItemView(APIView):
         changes = dict(serializer.validated_data)
         categories = _categories_from(store, changes)
         changes.pop("store_category_ids", None)
+        if "tax_class_id" in changes:
+            changes["tax_class"] = _tax_class_from(store, changes.pop("tax_class_id"))
         with transaction.atomic():
             services.update_store_product(
                 actor=request.user,

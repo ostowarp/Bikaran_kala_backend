@@ -20,6 +20,7 @@ def _base(store):
             "variant__product__brand",
             "variant__product__category",
             "variant__product__unit",
+            "tax_class",
         )
         .prefetch_related(
             "variant__option_values__attribute",

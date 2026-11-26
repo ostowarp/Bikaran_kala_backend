@@ -97,12 +97,14 @@ class StoreProductSerializer(serializers.ModelSerializer):
     product = StoreProductProductSerializer(source="variant.product", read_only=True)
     prices = serializers.SerializerMethodField()
     store_categories = serializers.SerializerMethodField()
+    tax_class = serializers.SerializerMethodField()
 
     class Meta:
         model = StoreProduct
         fields = [
             "id", "sku", "is_active", "created_at", "updated_at",
             "variant", "product", "prices", "store_categories",
+            "tax_class", "warranty_days", "warranty_provider",
         ]
         read_only_fields = fields
 
@@ -122,6 +124,10 @@ class StoreProductSerializer(serializers.ModelSerializer):
             {"id": link.store_category_id, "name": link.store_category.name}
             for link in obj.category_links.all()
         ]
+    def get_tax_class(self, obj):
+        if obj.tax_class_id is None:
+            return None
+        return {"id": obj.tax_class_id, "name": obj.tax_class.name}
 
 
 class LookupVariantSerializer(serializers.ModelSerializer):
