@@ -24,6 +24,7 @@ def _base(store):
             "variant__option_values__attribute",
             "variant__option_values__option",
             "variant__variant_barcodes__barcode",
+            "prices__currency",
         )
     )
 

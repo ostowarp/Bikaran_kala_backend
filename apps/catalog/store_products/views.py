@@ -3,6 +3,7 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.access.checks import has_store_permission
 from apps.catalog.common.view_helpers import _paginate, _parse_bool
 from apps.catalog.exceptions import (
     CatalogItemNotFoundError,
@@ -22,6 +23,8 @@ from .input_serializers import (
 )
 from .serializers import LookupProductSerializer, StoreProductSerializer
 
+PRICE_PERMISSION = "products.product.price.update"
+
 
 def _read_code(request):
     raw_code = request.query_params.get("code")
@@ -30,10 +33,22 @@ def _read_code(request):
     return normalize_barcode(raw_code)
 
 
-def _item_response(store, store_product_id, *, status_code=status.HTTP_200_OK):
+def _price_context(request, store):
+    """قیمت خرید فقط برای دارندهٔ مجوز تغییر قیمت نمایش داده می‌شود."""
+    return {
+        "can_see_purchase": bool(
+            has_store_permission(request.user, store, PRICE_PERMISSION)
+        )
+    }
+
+
+def _item_response(request, store, store_product_id, *, status_code=status.HTTP_200_OK):
     """کالای فروشگاه را تازه از دیتابیس می‌خواند و پاسخ می‌سازد."""
     store_product = selectors.get_store_product(store, store_product_id)
-    return Response(StoreProductSerializer(store_product).data, status=status_code)
+    data = StoreProductSerializer(
+        store_product, context=_price_context(request, store)
+    ).data
+    return Response(data, status=status_code)
 
 
 class StoreProductListCreateView(APIView):
@@ -48,7 +63,12 @@ class StoreProductListCreateView(APIView):
             search=request.query_params.get("search") or None,
             is_active=_parse_bool(request.query_params.get("is_active"), "is_active"),
         )
-        return _paginate(request, queryset, StoreProductSerializer)
+        return _paginate(
+            request,
+            queryset,
+            StoreProductSerializer,
+            context=_price_context(request, store),
+        )
 
     def post(self, request, store_id):
         store = _store_for(request, store_id, CREATE_PERMISSION)
@@ -62,7 +82,7 @@ class StoreProductListCreateView(APIView):
             actor=request.user, store=store, variant=variant, sku=data["sku"]
         )
         return _item_response(
-            store, created.pk, status_code=status.HTTP_201_CREATED
+            request, store, created.pk, status_code=status.HTTP_201_CREATED
         )
 
 
@@ -73,7 +93,12 @@ class StoreProductScanView(APIView):
         store = _store_for(request, store_id)
         code = _read_code(request)
         queryset = selectors.find_store_products_by_barcode(store, code)
-        return _paginate(request, queryset, StoreProductSerializer)
+        return _paginate(
+            request,
+            queryset,
+            StoreProductSerializer,
+            context=_price_context(request, store),
+        )
 
 
 class StoreProductItemView(APIView):
@@ -81,7 +106,7 @@ class StoreProductItemView(APIView):
 
     def get(self, request, store_id, store_product_id):
         store = _store_for(request, store_id)
-        return _item_response(store, store_product_id)
+        return _item_response(request, store, store_product_id)
 
     def patch(self, request, store_id, store_product_id):
         store = _store_for(request, store_id, UPDATE_PERMISSION)
@@ -94,7 +119,7 @@ class StoreProductItemView(APIView):
             store_product=store_product,
             **serializer.validated_data,
         )
-        return _item_response(store, store_product_id)
+        return _item_response(request, store, store_product_id)
 
 
 class CatalogLookupView(APIView):

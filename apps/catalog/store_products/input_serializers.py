@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from apps.catalog.products.input_serializers import StrictSerializer
+from apps.pricing.models import Currency
 
 from .services import SKU_MAX
 
@@ -20,3 +21,12 @@ class StoreProductCreateSerializer(StrictSerializer):
 class StoreProductUpdateSerializer(StrictSerializer):
     sku = serializers.CharField(max_length=SKU_MAX, required=False, allow_blank=True)
     is_active = serializers.BooleanField(required=False)
+
+
+class StorePriceSetSerializer(StrictSerializer):
+    """amount متن یا عدد است؛ قاعدهٔ اعشار و بزرگی را سرویس set_price می‌سنجد."""
+
+    amount = serializers.CharField(max_length=40)
+    currency_id = serializers.PrimaryKeyRelatedField(
+        source="currency", queryset=Currency.objects.all()
+    )
