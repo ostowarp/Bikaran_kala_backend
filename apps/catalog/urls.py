@@ -11,6 +11,7 @@ from .products import spec_views
 from .products import barcode_views
 from .products import seller_views as seller_product_views
 from .categories import form_views as category_form_views
+from .products import seller_spec_views
 urlpatterns = [
     path("admin/catalog/units/", admin_views.UnitListCreateView.as_view(), name="catalog-unit-list"),
     path("admin/catalog/units/<int:unit_id>/", admin_views.UnitDetailView.as_view(), name="catalog-unit-detail"),
@@ -110,6 +111,12 @@ urlpatterns = [
         "stores/<int:store_id>/catalog/categories/<int:category_id>/form/",
         category_form_views.StoreCategoryFormView.as_view(),
         name="seller-category-form",
+    ),
+    # Seller product specs:
+    path(
+        "stores/<int:store_id>/catalog/products/<int:product_id>/specs/",
+        seller_spec_views.StoreProductSpecsView.as_view(),
+        name="store-catalog-product-specs",
     ),
 
 ]
