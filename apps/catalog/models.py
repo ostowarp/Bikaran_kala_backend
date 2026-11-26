@@ -288,3 +288,279 @@ class BrandRequest(models.Model):
 
     def __str__(self):
         return f"{self.proposed_name} ({self.get_status_display()})"
+
+
+
+class CatalogProduct(models.Model):
+    """کالای کاتالوگ سراسری. قیمت و موجودی روی این مدل نمی‌آید؛ به واریانت‌ها وصل می‌شود."""
+
+    MAX_VARIANTS = 100
+
+    class Status(models.TextChoices):
+        DRAFT = "draft", "پیش‌نویس"
+        PENDING = "pending", "در انتظار تأیید"
+        APPROVED = "approved", "تأیید شده"
+        REJECTED = "rejected", "رد شده"
+
+    name = models.CharField("نام کالا", max_length=255)
+    brand = models.ForeignKey(
+        Brand,
+        verbose_name="برند",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="products",
+    )
+    category = models.ForeignKey(
+        Category,
+        verbose_name="دسته",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="products",
+    )
+    unit = models.ForeignKey(
+        Unit,
+        verbose_name="واحد",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="products",
+    )
+    description = models.TextField("توضیح", blank=True)
+    status = models.CharField(
+        "وضعیت", max_length=20, choices=Status.choices, default=Status.DRAFT
+    )
+    is_active = models.BooleanField("فعال", default=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="سازنده",
+        on_delete=models.PROTECT,
+        related_name="created_catalog_products",
+    )
+    created_by_store = models.ForeignKey(
+        "stores.Store",
+        verbose_name="فروشگاه سازنده",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="catalog_products",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at", "id"]
+        indexes = [
+            models.Index(
+                fields=["status", "created_by_store"],
+                name="catprod_status_store_idx",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.name} ({self.get_status_display()})"
+
+
+class ProductVariant(models.Model):
+    """واریانت کالا (مثلاً «قرمز ۱۲۸ گیگ»). کالای بدون تنوع یک واریانت پیش‌فرض دارد."""
+
+    product = models.ForeignKey(
+        CatalogProduct,
+        verbose_name="کالا",
+        on_delete=models.CASCADE,
+        related_name="variants",
+    )
+    name = models.CharField("نام واریانت", max_length=255, blank=True)
+    is_default = models.BooleanField("پیش‌فرض", default=False)
+    is_active = models.BooleanField("فعال", default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-is_default", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["product"],
+                condition=models.Q(is_default=True),
+                name="uniq_default_variant_per_product",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.product_id}: {self.name or 'پیش‌فرض'}"
+
+
+class VariantOptionValue(models.Model):
+    """مقدار تنوع یک واریانت: مثلاً رنگ ← قرمز."""
+
+    variant = models.ForeignKey(
+        ProductVariant,
+        verbose_name="واریانت",
+        on_delete=models.CASCADE,
+        related_name="option_values",
+    )
+    attribute = models.ForeignKey(
+        Attribute,
+        verbose_name="ویژگی",
+        on_delete=models.PROTECT,
+        related_name="variant_values",
+    )
+    option = models.ForeignKey(
+        AttributeOption,
+        verbose_name="گزینه",
+        on_delete=models.PROTECT,
+        related_name="variant_values",
+    )
+
+    class Meta:
+        ordering = ["id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["variant", "attribute"],
+                name="uniq_variant_attribute_value",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.variant_id}: {self.attribute_id}={self.option_id}"
+
+
+class ProductSpecValue(models.Model):
+    """مشخصهٔ فنی کالا (مثلاً اندازهٔ صفحه ← ۶٫۵). دقیقاً یکی از چهار ستون مقدار پر است."""
+
+    product = models.ForeignKey(
+        CatalogProduct,
+        verbose_name="کالا",
+        on_delete=models.CASCADE,
+        related_name="spec_values",
+    )
+    attribute = models.ForeignKey(
+        Attribute,
+        verbose_name="ویژگی",
+        on_delete=models.PROTECT,
+        related_name="spec_values",
+    )
+    option = models.ForeignKey(
+        AttributeOption,
+        verbose_name="گزینه",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="spec_values",
+    )
+    value_number = models.DecimalField(
+        "مقدار عددی", max_digits=18, decimal_places=4, null=True, blank=True
+    )
+    value_boolean = models.BooleanField("مقدار بله/خیر", null=True, blank=True)
+    value_text = models.TextField("مقدار متنی", null=True, blank=True)
+
+    class Meta:
+        ordering = ["id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(
+                        option__isnull=False,
+                        value_number__isnull=True,
+                        value_boolean__isnull=True,
+                        value_text__isnull=True,
+                    )
+                    | models.Q(
+                        option__isnull=True,
+                        value_number__isnull=False,
+                        value_boolean__isnull=True,
+                        value_text__isnull=True,
+                    )
+                    | models.Q(
+                        option__isnull=True,
+                        value_number__isnull=True,
+                        value_boolean__isnull=False,
+                        value_text__isnull=True,
+                    )
+                    | models.Q(
+                        option__isnull=True,
+                        value_number__isnull=True,
+                        value_boolean__isnull=True,
+                        value_text__isnull=False,
+                    )
+                ),
+                name="spec_value_exactly_one",
+            ),
+            models.UniqueConstraint(
+                fields=["product", "attribute", "option"],
+                condition=models.Q(option__isnull=False),
+                name="uniq_spec_option_per_product",
+            ),
+            models.UniqueConstraint(
+                fields=["product", "attribute"],
+                condition=models.Q(option__isnull=True),
+                name="uniq_spec_plain_per_product",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.product_id}: {self.attribute_id}"
+
+
+class Barcode(models.Model):
+    """بارکد؛ در کل پلتفرم فقط به یک کالا تعلق دارد."""
+
+    MIN_LENGTH = 8
+    MAX_LENGTH = 14
+
+    code = models.CharField("بارکد", max_length=14, unique=True)
+    product = models.ForeignKey(
+        CatalogProduct,
+        verbose_name="کالا",
+        on_delete=models.PROTECT,
+        related_name="barcodes",
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="ثبت‌کننده",
+        on_delete=models.PROTECT,
+        related_name="created_barcodes",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["id"]
+
+    def __str__(self):
+        return self.code
+
+
+class VariantBarcode(models.Model):
+    """اتصال بارکد به واریانت. چند واریانت یک کالا می‌توانند بارکد مشترک داشته باشند."""
+
+    variant = models.ForeignKey(
+        ProductVariant,
+        verbose_name="واریانت",
+        on_delete=models.CASCADE,
+        related_name="variant_barcodes",
+    )
+    barcode = models.ForeignKey(
+        Barcode,
+        verbose_name="بارکد",
+        on_delete=models.CASCADE,
+        related_name="variant_links",
+    )
+    is_primary = models.BooleanField("بارکد اصلی", default=False)
+
+    class Meta:
+        ordering = ["-is_primary", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["variant", "barcode"],
+                name="uniq_variant_barcode_pair",
+            ),
+            models.UniqueConstraint(
+                fields=["variant"],
+                condition=models.Q(is_primary=True),
+                name="uniq_primary_barcode_per_variant",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.variant_id}: {self.barcode_id}"

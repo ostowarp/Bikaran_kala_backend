@@ -21,10 +21,11 @@ def _parse_bool(value, name):
     raise CatalogValidationError(f"مقدار «{name}» باید true یا false باشد.")
 
 
-def _paginate(request, queryset, serializer_class):
+def _paginate(request, queryset, serializer_class, *, context=None):
     paginator = StandardPagination()
     page = paginator.paginate_queryset(queryset, request)
-    return paginator.get_paginated_response(serializer_class(page, many=True).data)
+    serializer = serializer_class(page, many=True, context=context or {})
+    return paginator.get_paginated_response(serializer.data)
 
 
 def _reject_immutable(data, names):

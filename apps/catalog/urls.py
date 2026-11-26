@@ -5,6 +5,15 @@ from .categories import views as category_views
 from .categories import attribute_views as category_attribute_views
 from .brands import views as brand_views
 from .brands import seller_views as seller_brand_views
+from .products import views as product_views
+from .products import variant_views
+from .products import spec_views
+from .products import barcode_views
+from .products import seller_views as seller_product_views
+from .categories import form_views as category_form_views
+from .products import seller_spec_views
+from .products import seller_variant_views
+from .products import seller_barcode_views
 urlpatterns = [
     path("admin/catalog/units/", admin_views.UnitListCreateView.as_view(), name="catalog-unit-list"),
     path("admin/catalog/units/<int:unit_id>/", admin_views.UnitDetailView.as_view(), name="catalog-unit-detail"),
@@ -28,5 +37,135 @@ urlpatterns = [
     # Brand list for logged-in users:
     path("catalog/brands/", seller_brand_views.SellerBrandListView.as_view(), name="seller-brand-list"),
     path("stores/<int:store_id>/brand-requests/", seller_brand_views.StoreBrandRequestListCreateView.as_view(), name="store-brand-request-list"),
+    path("admin/catalog/products/", product_views.ProductListCreateView.as_view(), name="catalog-product-list"),
+    path("admin/catalog/products/<int:product_id>/", product_views.ProductDetailView.as_view(), name="catalog-product-detail"),
+    path(
+        "admin/catalog/products/<int:product_id>/approve/",
+        product_views.ProductApproveView.as_view(),
+        name="catalog-product-approve",
+    ),
+    
+    path(
+        "admin/catalog/products/<int:product_id>/variants/",
+        variant_views.VariantCreateView.as_view(),
+        name="catalog-variant-create",
+    ),
+    path(
+        "admin/catalog/variants/<int:variant_id>/",
+        variant_views.VariantDetailView.as_view(),
+        name="catalog-variant-detail",
+    ),
+    path(
+        "admin/catalog/variants/<int:variant_id>/options/",
+        variant_views.VariantOptionsView.as_view(),
+        name="catalog-variant-options",
+    ),
+    path(
+        "admin/catalog/variants/<int:variant_id>/set-default/",
+        variant_views.VariantSetDefaultView.as_view(),
+        name="catalog-variant-set-default",
+    ),
+    path(
+        "admin/catalog/products/<int:product_id>/specs/",
+        spec_views.ProductSpecsView.as_view(),
+        name="catalog-product-specs",
+    ),
+    
+    # barcode
+        path(
+        "admin/catalog/products/<int:product_id>/barcodes/",
+        barcode_views.ProductBarcodeCreateView.as_view(),
+        name="catalog-product-barcode-create",
+    ),
+    path(
+        "admin/catalog/barcodes/<int:barcode_id>/",
+        barcode_views.BarcodeDetailView.as_view(),
+        name="catalog-barcode-detail",
+    ),
+    path(
+        "admin/catalog/variants/<int:variant_id>/barcodes/",
+        barcode_views.VariantBarcodeCreateView.as_view(),
+        name="catalog-variant-barcode-create",
+    ),
+    path(
+        "admin/catalog/variants/<int:variant_id>/barcodes/<int:barcode_id>/",
+        barcode_views.VariantBarcodeDetailView.as_view(),
+        name="catalog-variant-barcode-detail",
+    ),
+    
+    # Seller products (read):
+    path(
+        "stores/<int:store_id>/catalog/products/",
+        seller_product_views.StoreProductListView.as_view(),
+        name="store-catalog-product-list",
+    ),
+    path(
+        "stores/<int:store_id>/catalog/products/by-barcode/",
+        seller_product_views.StoreProductByBarcodeView.as_view(),
+        name="store-catalog-product-by-barcode",
+    ),
+    path(
+        "stores/<int:store_id>/catalog/products/<int:product_id>/",
+        seller_product_views.StoreProductDetailView.as_view(),
+        name="store-catalog-product-detail",
+    ),
+
+    # Seller category form:
+    path(
+        "stores/<int:store_id>/catalog/categories/<int:category_id>/form/",
+        category_form_views.StoreCategoryFormView.as_view(),
+        name="seller-category-form",
+    ),
+
+    # Seller product specs:
+    path(
+        "stores/<int:store_id>/catalog/products/<int:product_id>/specs/",
+        seller_spec_views.StoreProductSpecsView.as_view(),
+        name="store-catalog-product-specs",
+    ),
+
+    # Seller product variants:
+    path(
+        "stores/<int:store_id>/catalog/products/<int:product_id>/variants/",
+        seller_variant_views.StoreVariantCreateView.as_view(),
+        name="store-catalog-variant-create",
+    ),
+    path(
+        "stores/<int:store_id>/catalog/variants/<int:variant_id>/",
+        seller_variant_views.StoreVariantDetailView.as_view(),
+        name="store-catalog-variant-detail",
+    ),
+    path(
+        "stores/<int:store_id>/catalog/variants/<int:variant_id>/options/",
+        seller_variant_views.StoreVariantOptionsView.as_view(),
+        name="store-catalog-variant-options",
+    ),
+    path(
+        "stores/<int:store_id>/catalog/variants/<int:variant_id>/set-default/",
+        seller_variant_views.StoreVariantSetDefaultView.as_view(),
+        name="store-catalog-variant-set-default",
+    ),
+
+    # Seller product barcodes:
+    path(
+        "stores/<int:store_id>/catalog/products/<int:product_id>/barcodes/",
+        seller_barcode_views.StoreProductBarcodeCreateView.as_view(),
+        name="store-catalog-product-barcode-create",
+    ),
+    path(
+        "stores/<int:store_id>/catalog/barcodes/<int:barcode_id>/",
+        seller_barcode_views.StoreBarcodeDetailView.as_view(),
+        name="store-catalog-barcode-detail",
+    ),
+    path(
+        "stores/<int:store_id>/catalog/variants/<int:variant_id>/barcodes/",
+        seller_barcode_views.StoreVariantBarcodeCreateView.as_view(),
+        name="store-catalog-variant-barcode-create",
+    ),
+    path(
+        "stores/<int:store_id>/catalog/variants/<int:variant_id>/barcodes/<int:barcode_id>/",
+        seller_barcode_views.StoreVariantBarcodeDetailView.as_view(),
+        name="store-catalog-variant-barcode-detail",
+    ),
 
 ]

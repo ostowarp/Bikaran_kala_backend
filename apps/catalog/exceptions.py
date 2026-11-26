@@ -30,3 +30,21 @@ class CatalogItemNotFoundError(APIException):
     status_code = status.HTTP_404_NOT_FOUND
     default_detail = "مورد درخواستی پیدا نشد."
     default_code = "catalog_item_not_found"
+
+
+class ProductNotEditableError(APIException):
+    status_code = status.HTTP_403_FORBIDDEN
+    default_detail = "این کالا در وضعیت فعلی قابل ویرایش نیست."
+    default_code = "product_not_editable"
+
+
+class BarcodeAlreadyUsedError(APIException):
+    status_code = status.HTTP_400_BAD_REQUEST
+    default_detail = "این بارکد قبلاً برای کالای دیگری ثبت شده است."
+    default_code = "barcode_already_used"
+
+
+class BarcodeBelongsToOtherProductError(APIException):
+    status_code = status.HTTP_400_BAD_REQUEST
+    default_detail = "این بارکد متعلق به کالای دیگری است."
+    default_code = "barcode_belongs_to_other_product"

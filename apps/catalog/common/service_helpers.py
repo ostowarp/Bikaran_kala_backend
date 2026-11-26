@@ -1,7 +1,7 @@
 import re
 
 from apps.catalog.exceptions import CatalogValidationError, ImmutableFieldError
-from apps.catalog.models import Category, Unit
+from apps.catalog.models import Brand, Category, Unit
 
 SLUG_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 
@@ -36,6 +36,8 @@ def _plain(value):
     if isinstance(value, Unit):
         return value.code
     if isinstance(value, Category):
+        return value.slug
+    if isinstance(value, Brand):
         return value.slug
     return value
 
