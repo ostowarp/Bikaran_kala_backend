@@ -1,5 +1,6 @@
 from django.db import models
 from django.conf import settings
+from django.core.validators import MaxValueValidator
 
 
 class Unit(models.Model):
@@ -583,6 +584,25 @@ class StoreProduct(models.Model):
         related_name="store_products",
     )
     sku = models.CharField("کد داخلی فروشگاه", max_length=64, blank=True, default="")
+    tax_class = models.ForeignKey(
+        "pricing.TaxClass",
+        verbose_name="کلاس مالیاتی",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="store_products",
+    )
+    warranty_days = models.PositiveIntegerField(
+        "مدت گارانتی (روز)",
+        default=0,
+        validators=[MaxValueValidator(3650)],
+    )
+    warranty_provider = models.CharField(
+        "ارائه‌دهندهٔ گارانتی",
+        max_length=100,
+        blank=True,
+        default="",
+    )
     is_active = models.BooleanField("فعال در فروشگاه", default=True)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -606,6 +626,13 @@ class StoreProduct(models.Model):
                 fields=["store", "sku"],
                 condition=~models.Q(sku=""),
                 name="cat_store_sku_when_set_unique",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    warranty_days__gte=0,
+                    warranty_days__lte=3650,
+                ),
+                name="cat_sp_warranty_days_range",
             ),
         ]
 
