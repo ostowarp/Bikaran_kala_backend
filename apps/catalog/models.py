@@ -611,3 +611,122 @@ class StoreProduct(models.Model):
 
     def __str__(self):
         return f"{self.store_id} / {self.variant_id}"
+
+
+class PriceKind(models.TextChoices):
+    PURCHASE = "purchase", "قیمت خرید"
+    SALE = "sale", "قیمت فروش"
+    WHOLESALE = "wholesale", "قیمت عمده"
+
+
+class StorePrice(models.Model):
+    """قیمت فعلی یک کالای فروشگاه؛ برای هر نوع قیمت حداکثر یک ردیف."""
+
+    store_product = models.ForeignKey(
+        StoreProduct,
+        verbose_name="کالای فروشگاه",
+        on_delete=models.PROTECT,
+        related_name="prices",
+    )
+    kind = models.CharField("نوع قیمت", max_length=16, choices=PriceKind.choices)
+    amount = models.DecimalField("مبلغ", max_digits=18, decimal_places=4)
+    currency = models.ForeignKey(
+        "pricing.Currency",
+        verbose_name="ارز",
+        on_delete=models.PROTECT,
+        related_name="store_prices",
+    )
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="آخرین ویرایش‌کننده",
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "قیمت کالای فروشگاه"
+        verbose_name_plural = "قیمت‌های کالای فروشگاه"
+        ordering = ["kind", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["store_product", "kind"],
+                name="cat_price_kind_unique",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(amount__gt=0),
+                name="cat_price_amount_positive",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.store_product_id} / {self.kind} / {self.amount}"
+
+
+class PriceHistory(models.Model):
+    """تاریخچهٔ تغییر قیمت؛ فقط افزوده می‌شود. قیمت قبلی در اولین ثبت خالی است."""
+
+    store_product = models.ForeignKey(
+        StoreProduct,
+        verbose_name="کالای فروشگاه",
+        on_delete=models.PROTECT,
+        related_name="price_history",
+    )
+    kind = models.CharField("نوع قیمت", max_length=16, choices=PriceKind.choices)
+    old_amount = models.DecimalField(
+        "مبلغ قبلی", max_digits=18, decimal_places=4, null=True, blank=True
+    )
+    old_currency = models.ForeignKey(
+        "pricing.Currency",
+        verbose_name="ارز قبلی",
+        on_delete=models.PROTECT,
+        related_name="+",
+        null=True,
+        blank=True,
+    )
+    new_amount = models.DecimalField("مبلغ جدید", max_digits=18, decimal_places=4)
+    new_currency = models.ForeignKey(
+        "pricing.Currency",
+        verbose_name="ارز جدید",
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    changed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="تغییردهنده",
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "تاریخچهٔ قیمت"
+        verbose_name_plural = "تاریخچهٔ قیمت‌ها"
+        ordering = ["-created_at", "-id"]
+        indexes = [
+            models.Index(
+                fields=["store_product", "kind", "-created_at"],
+                name="cat_pricehist_lookup_idx",
+            ),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(new_amount__gt=0),
+                name="cat_hist_new_amount_positive",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(old_amount__isnull=True, old_currency__isnull=True)
+                    | models.Q(
+                        old_amount__isnull=False,
+                        old_currency__isnull=False,
+                        old_amount__gt=0,
+                    )
+                ),
+                name="cat_hist_old_pair_valid",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.store_product_id} / {self.kind} / {self.new_amount}"
