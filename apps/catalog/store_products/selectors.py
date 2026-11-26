@@ -15,8 +15,16 @@ from apps.catalog.products.selectors import visible_to_store_q
 def _base(store):
     return (
         StoreProduct.objects.filter(store=store)
-        .select_related("variant__product__brand", "variant__product__category")
-        .prefetch_related("variant__variant_barcodes__barcode")
+        .select_related(
+            "variant__product__brand",
+            "variant__product__category",
+            "variant__product__unit",
+        )
+        .prefetch_related(
+            "variant__option_values__attribute",
+            "variant__option_values__option",
+            "variant__variant_barcodes__barcode",
+        )
     )
 
 
@@ -91,3 +99,43 @@ def get_addable_variant(store, variant_id, code=None):
     if not allowed:
         raise CatalogItemNotFoundError("واریانت پیدا نشد.")
     return variant
+
+
+def lookup_platform_by_barcode(code):
+    """جستجوی بارکد در کل پلتفرم، در هر وضعیتی (مرحلهٔ ۲ اسکن POS).
+
+    خروجی: (کالا، فهرست واریانت‌های فعال) یا None.
+    بارکد وصل‌شده به واریانت، فقط همان واریانت‌ها را می‌آورد؛
+    بارکدی که فقط روی کالاست، همهٔ واریانت‌های فعال را می‌آورد.
+    کالای غیرفعال یا بدون واریانت فعال مثل نبودن است.
+    """
+    barcode = (
+        Barcode.objects.select_related(
+            "product__brand", "product__category", "product__unit"
+        )
+        .filter(code=code)
+        .first()
+    )
+    if barcode is None or not barcode.product.is_active:
+        return None
+    variants = barcode.product.variants.filter(is_active=True)
+    linked = VariantBarcode.objects.filter(barcode=barcode)
+    if linked.exists():
+        variants = variants.filter(pk__in=linked.values("variant_id"))
+    variants = list(
+        variants.prefetch_related(
+            "option_values__attribute", "option_values__option"
+        ).order_by("-is_default", "id")
+    )
+    if not variants:
+        return None
+    return barcode.product, variants
+
+
+def added_variant_ids(store, variant_ids):
+    """از میان این واریانت‌ها، شناسهٔ آن‌هایی که فروشگاه قبلاً اضافه کرده است."""
+    return set(
+        StoreProduct.objects.filter(
+            store=store, variant_id__in=variant_ids
+        ).values_list("variant_id", flat=True)
+    )

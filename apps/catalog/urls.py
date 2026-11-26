@@ -14,6 +14,7 @@ from .categories import form_views as category_form_views
 from .products import seller_spec_views
 from .products import seller_variant_views
 from .products import seller_barcode_views
+from .store_products import views as store_product_views
 urlpatterns = [
     path("admin/catalog/units/", admin_views.UnitListCreateView.as_view(), name="catalog-unit-list"),
     path("admin/catalog/units/<int:unit_id>/", admin_views.UnitDetailView.as_view(), name="catalog-unit-detail"),
@@ -166,6 +167,27 @@ urlpatterns = [
         "stores/<int:store_id>/catalog/variants/<int:variant_id>/barcodes/<int:barcode_id>/",
         seller_barcode_views.StoreVariantBarcodeDetailView.as_view(),
         name="store-catalog-variant-barcode-detail",
+    ),
+        # Store products (POS):
+    path(
+        "stores/<int:store_id>/store-products/",
+        store_product_views.StoreProductListCreateView.as_view(),
+        name="store-product-list",
+    ),
+    path(
+        "stores/<int:store_id>/store-products/by-barcode/",
+        store_product_views.StoreProductScanView.as_view(),
+        name="store-product-by-barcode",
+    ),
+    path(
+        "stores/<int:store_id>/store-products/<int:store_product_id>/",
+        store_product_views.StoreProductItemView.as_view(),
+        name="store-product-detail",
+    ),
+    path(
+        "stores/<int:store_id>/catalog/lookup/",
+        store_product_views.CatalogLookupView.as_view(),
+        name="store-catalog-lookup",
     ),
 
 ]
