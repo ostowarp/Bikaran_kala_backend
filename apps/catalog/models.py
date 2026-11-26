@@ -730,3 +730,82 @@ class PriceHistory(models.Model):
 
     def __str__(self):
         return f"{self.store_product_id} / {self.kind} / {self.new_amount}"
+
+
+class StoreCategory(models.Model):
+    """دستهٔ شخصی یک فروشگاه (مثل قفسه‌های فروشگاه).
+
+    فقط برای چینش داخلی همان فروشگاه است و روی کاتالوگ اثری ندارد.
+    """
+
+    MAX_DEPTH = 3
+    MAX_PER_PRODUCT = 10
+
+    store = models.ForeignKey(
+        "stores.Store",
+        verbose_name="فروشگاه",
+        on_delete=models.PROTECT,
+        related_name="store_categories",
+    )
+    parent = models.ForeignKey(
+        "self",
+        verbose_name="والد",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="children",
+    )
+    name = models.CharField("نام", max_length=100)
+    sort_order = models.PositiveIntegerField("ترتیب نمایش", default=0)
+    is_active = models.BooleanField("فعال", default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["sort_order", "id"]
+        constraints = [
+            # NULL با NULL برابر حساب نمی‌شود؛ پس یکتایی برای ریشه جدا تعریف شده.
+            models.UniqueConstraint(
+                fields=["store", "parent", "name"],
+                condition=models.Q(parent__isnull=False),
+                name="cat_storecat_child_name_unique",
+            ),
+            models.UniqueConstraint(
+                fields=["store", "name"],
+                condition=models.Q(parent__isnull=True),
+                name="cat_storecat_root_name_unique",
+            ),
+        ]
+
+    def __str__(self):
+        return self.name
+
+
+class StoreProductCategory(models.Model):
+    """اتصال یک کالای فروشگاه به یک دستهٔ شخصی (هر کالا می‌تواند چند دسته داشته باشد)."""
+
+    store_product = models.ForeignKey(
+        StoreProduct,
+        verbose_name="کالای فروشگاه",
+        on_delete=models.PROTECT,
+        related_name="category_links",
+    )
+    store_category = models.ForeignKey(
+        StoreCategory,
+        verbose_name="دستهٔ فروشگاه",
+        on_delete=models.PROTECT,
+        related_name="product_links",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["store_product", "store_category"],
+                name="cat_spc_pair_unique",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.store_product_id} -> {self.store_category_id}"
