@@ -64,3 +64,9 @@ class CannotChangeOwnMembershipError(APIException):
     status_code = status.HTTP_400_BAD_REQUEST
     default_code = "cannot_change_own_membership"
     default_detail = "نمی‌توانید وضعیت یا نقش عضویت خودتان را تغییر دهید."
+
+
+class MemberNotActiveError(APIException):
+    status_code = status.HTTP_400_BAD_REQUEST
+    default_code = "member_not_active"
+    default_detail = "این عضو فعال نیست و نقشش قابل تغییر نیست."

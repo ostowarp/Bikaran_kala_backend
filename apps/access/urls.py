@@ -6,7 +6,11 @@ from .views import (
     PermissionCatalogView,
 )
 from .roles.views import StoreRoleDetailView, StoreRoleListView
-from .members.views import StoreMemberDeactivateView, StoreMemberListView
+from .members.views import (
+    StoreMemberDeactivateView,
+    StoreMemberDetailView,
+    StoreMemberListView,
+)
 
 urlpatterns = [
     path(
@@ -23,6 +27,11 @@ urlpatterns = [
         "stores/<int:store_id>/members/",
         StoreMemberListView.as_view(),
         name="store-members",
+    ),
+    path(
+        "stores/<int:store_id>/members/<int:user_id>/",
+        StoreMemberDetailView.as_view(),
+        name="store-member-detail",
     ),
     path(
         "stores/<int:store_id>/members/<int:user_id>/deactivate/",

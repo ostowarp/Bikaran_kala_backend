@@ -13,6 +13,7 @@ from apps.access.exceptions import (
     CannotChangeOwnMembershipError,
     InvalidRoleError,
     MemberAlreadyExistsError,
+    MemberNotActiveError,
     MemberNotFoundError,
     OwnerCannotBeMemberError,
     PrivilegeEscalationError,
@@ -129,6 +130,39 @@ def deactivate_store_member(*, store, user, actor=None):
     )
     return membership
 
+@transaction.atomic
+def change_store_member_role(*, store, user, role, actor=None):
+    """نقش یک عضو فعال را عوض می‌کند. مجوز لازم در لایهٔ API بررسی می‌شود."""
+    if actor is not None and actor.pk == user.pk:
+        raise CannotChangeOwnMembershipError()
+    _check_role_for_store(role, store)
+    membership = (
+        StoreMembership.objects.select_for_update(of=("self",))
+        .select_related("role")
+        .filter(store=store, user=user)
+        .first()
+    )
+    if membership is None:
+        raise MemberNotFoundError()
+    if not membership.is_active:
+        raise MemberNotActiveError()
+    if membership.role_id == role.pk:
+        return membership  # تغییری نیست
+    old_role_name = membership.role.name
+    membership.role = role
+    membership.save(update_fields=["role", "updated_at"])
+    log_event(
+        action="member.role_changed",
+        actor=actor,
+        store=store,
+        target=membership,
+        metadata={
+            "user_id": user.pk,
+            "old_role": old_role_name,
+            "new_role": role.name,
+        },
+    )
+    return membership
 
 # ---------- کارکنان پلتفرم ----------
 

@@ -2,11 +2,12 @@ from drf_spectacular.utils import extend_schema
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.access.exceptions import MemberNotFoundError
+from apps.access.exceptions import InvalidRoleError, MemberNotFoundError
 from apps.access.permissions import get_store_with_permission
+from apps.access.roles.selectors import get_assignable_role
 
 from . import selectors, services
-from .serializers import MemberSerializer
+from .serializers import MemberRoleChangeSerializer, MemberSerializer
 
 
 class StoreMemberListView(APIView):
@@ -37,5 +38,36 @@ class StoreMemberDeactivateView(APIView):
             raise MemberNotFoundError()
         updated = services.deactivate_store_member(
             store=store, user=membership.user, actor=request.user
+        )
+        return Response(MemberSerializer(updated).data)
+
+
+ROLE_CHANGE_PERMISSION = "members.role.manage"
+
+
+class StoreMemberDetailView(APIView):
+    """تغییر نقش یک عضو فعال (نیاز به members.role.manage)."""
+
+    @extend_schema(
+        request=MemberRoleChangeSerializer,
+        responses={200: MemberSerializer},
+    )
+    def patch(self, request, store_id, user_id):
+        store = get_store_with_permission(
+            request.user, store_id, ROLE_CHANGE_PERMISSION
+        )
+        serializer = MemberRoleChangeSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        membership = selectors.get_store_member(store, user_id)
+        if membership is None:
+            raise MemberNotFoundError()
+        role = get_assignable_role(store, serializer.validated_data["role_id"])
+        if role is None:
+            raise InvalidRoleError()
+        updated = services.change_store_member_role(
+            store=store,
+            user=membership.user,
+            role=role,
+            actor=request.user,
         )
         return Response(MemberSerializer(updated).data)
