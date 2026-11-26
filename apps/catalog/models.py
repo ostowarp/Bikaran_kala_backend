@@ -564,3 +564,50 @@ class VariantBarcode(models.Model):
 
     def __str__(self):
         return f"{self.variant_id}: {self.barcode_id}"
+
+
+
+class StoreProduct(models.Model):
+    """یک واریانت کاتالوگ در یک فروشگاه؛ بدون کپی‌کردن مشخصات کالا."""
+
+    store = models.ForeignKey(
+        "stores.Store",
+        verbose_name="فروشگاه",
+        on_delete=models.PROTECT,
+        related_name="store_products",
+    )
+    variant = models.ForeignKey(
+        ProductVariant,
+        verbose_name="واریانت",
+        on_delete=models.PROTECT,
+        related_name="store_products",
+    )
+    sku = models.CharField("کد داخلی فروشگاه", max_length=64, blank=True, default="")
+    is_active = models.BooleanField("فعال در فروشگاه", default=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="ثبت‌کننده",
+        on_delete=models.PROTECT,
+        related_name="created_store_products",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "کالای فروشگاه"
+        verbose_name_plural = "کالاهای فروشگاه"
+        ordering = ["-created_at", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["store", "variant"],
+                name="cat_store_variant_unique",
+            ),
+            models.UniqueConstraint(
+                fields=["store", "sku"],
+                condition=~models.Q(sku=""),
+                name="cat_store_sku_when_set_unique",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.store_id} / {self.variant_id}"
