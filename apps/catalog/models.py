@@ -1,5 +1,6 @@
 from django.db import models
 from django.conf import settings
+from django.core.validators import MaxValueValidator
 
 
 class Unit(models.Model):
@@ -564,3 +565,274 @@ class VariantBarcode(models.Model):
 
     def __str__(self):
         return f"{self.variant_id}: {self.barcode_id}"
+
+
+
+class StoreProduct(models.Model):
+    """یک واریانت کاتالوگ در یک فروشگاه؛ بدون کپی‌کردن مشخصات کالا."""
+
+    store = models.ForeignKey(
+        "stores.Store",
+        verbose_name="فروشگاه",
+        on_delete=models.PROTECT,
+        related_name="store_products",
+    )
+    variant = models.ForeignKey(
+        ProductVariant,
+        verbose_name="واریانت",
+        on_delete=models.PROTECT,
+        related_name="store_products",
+    )
+    sku = models.CharField("کد داخلی فروشگاه", max_length=64, blank=True, default="")
+    tax_class = models.ForeignKey(
+        "pricing.TaxClass",
+        verbose_name="کلاس مالیاتی",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="store_products",
+    )
+    warranty_days = models.PositiveIntegerField(
+        "مدت گارانتی (روز)",
+        default=0,
+        validators=[MaxValueValidator(3650)],
+    )
+    warranty_provider = models.CharField(
+        "ارائه‌دهندهٔ گارانتی",
+        max_length=100,
+        blank=True,
+        default="",
+    )
+    is_active = models.BooleanField("فعال در فروشگاه", default=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="ثبت‌کننده",
+        on_delete=models.PROTECT,
+        related_name="created_store_products",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "کالای فروشگاه"
+        verbose_name_plural = "کالاهای فروشگاه"
+        ordering = ["-created_at", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["store", "variant"],
+                name="cat_store_variant_unique",
+            ),
+            models.UniqueConstraint(
+                fields=["store", "sku"],
+                condition=~models.Q(sku=""),
+                name="cat_store_sku_when_set_unique",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    warranty_days__gte=0,
+                    warranty_days__lte=3650,
+                ),
+                name="cat_sp_warranty_days_range",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.store_id} / {self.variant_id}"
+
+
+class PriceKind(models.TextChoices):
+    PURCHASE = "purchase", "قیمت خرید"
+    SALE = "sale", "قیمت فروش"
+    WHOLESALE = "wholesale", "قیمت عمده"
+
+
+class StorePrice(models.Model):
+    """قیمت فعلی یک کالای فروشگاه؛ برای هر نوع قیمت حداکثر یک ردیف."""
+
+    store_product = models.ForeignKey(
+        StoreProduct,
+        verbose_name="کالای فروشگاه",
+        on_delete=models.PROTECT,
+        related_name="prices",
+    )
+    kind = models.CharField("نوع قیمت", max_length=16, choices=PriceKind.choices)
+    amount = models.DecimalField("مبلغ", max_digits=18, decimal_places=4)
+    currency = models.ForeignKey(
+        "pricing.Currency",
+        verbose_name="ارز",
+        on_delete=models.PROTECT,
+        related_name="store_prices",
+    )
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="آخرین ویرایش‌کننده",
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "قیمت کالای فروشگاه"
+        verbose_name_plural = "قیمت‌های کالای فروشگاه"
+        ordering = ["kind", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["store_product", "kind"],
+                name="cat_price_kind_unique",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(amount__gt=0),
+                name="cat_price_amount_positive",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.store_product_id} / {self.kind} / {self.amount}"
+
+
+class PriceHistory(models.Model):
+    """تاریخچهٔ تغییر قیمت؛ فقط افزوده می‌شود. قیمت قبلی در اولین ثبت خالی است."""
+
+    store_product = models.ForeignKey(
+        StoreProduct,
+        verbose_name="کالای فروشگاه",
+        on_delete=models.PROTECT,
+        related_name="price_history",
+    )
+    kind = models.CharField("نوع قیمت", max_length=16, choices=PriceKind.choices)
+    old_amount = models.DecimalField(
+        "مبلغ قبلی", max_digits=18, decimal_places=4, null=True, blank=True
+    )
+    old_currency = models.ForeignKey(
+        "pricing.Currency",
+        verbose_name="ارز قبلی",
+        on_delete=models.PROTECT,
+        related_name="+",
+        null=True,
+        blank=True,
+    )
+    new_amount = models.DecimalField("مبلغ جدید", max_digits=18, decimal_places=4)
+    new_currency = models.ForeignKey(
+        "pricing.Currency",
+        verbose_name="ارز جدید",
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    changed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="تغییردهنده",
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "تاریخچهٔ قیمت"
+        verbose_name_plural = "تاریخچهٔ قیمت‌ها"
+        ordering = ["-created_at", "-id"]
+        indexes = [
+            models.Index(
+                fields=["store_product", "kind", "-created_at"],
+                name="cat_pricehist_lookup_idx",
+            ),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(new_amount__gt=0),
+                name="cat_hist_new_amount_positive",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(old_amount__isnull=True, old_currency__isnull=True)
+                    | models.Q(
+                        old_amount__isnull=False,
+                        old_currency__isnull=False,
+                        old_amount__gt=0,
+                    )
+                ),
+                name="cat_hist_old_pair_valid",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.store_product_id} / {self.kind} / {self.new_amount}"
+
+
+class StoreCategory(models.Model):
+    """دستهٔ شخصی یک فروشگاه (مثل قفسه‌های فروشگاه).
+
+    فقط برای چینش داخلی همان فروشگاه است و روی کاتالوگ اثری ندارد.
+    """
+
+    MAX_DEPTH = 3
+    MAX_PER_PRODUCT = 10
+
+    store = models.ForeignKey(
+        "stores.Store",
+        verbose_name="فروشگاه",
+        on_delete=models.PROTECT,
+        related_name="store_categories",
+    )
+    parent = models.ForeignKey(
+        "self",
+        verbose_name="والد",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="children",
+    )
+    name = models.CharField("نام", max_length=100)
+    sort_order = models.PositiveIntegerField("ترتیب نمایش", default=0)
+    is_active = models.BooleanField("فعال", default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["sort_order", "id"]
+        constraints = [
+            # NULL با NULL برابر حساب نمی‌شود؛ پس یکتایی برای ریشه جدا تعریف شده.
+            models.UniqueConstraint(
+                fields=["store", "parent", "name"],
+                condition=models.Q(parent__isnull=False),
+                name="cat_storecat_child_name_unique",
+            ),
+            models.UniqueConstraint(
+                fields=["store", "name"],
+                condition=models.Q(parent__isnull=True),
+                name="cat_storecat_root_name_unique",
+            ),
+        ]
+
+    def __str__(self):
+        return self.name
+
+
+class StoreProductCategory(models.Model):
+    """اتصال یک کالای فروشگاه به یک دستهٔ شخصی (هر کالا می‌تواند چند دسته داشته باشد)."""
+
+    store_product = models.ForeignKey(
+        StoreProduct,
+        verbose_name="کالای فروشگاه",
+        on_delete=models.PROTECT,
+        related_name="category_links",
+    )
+    store_category = models.ForeignKey(
+        StoreCategory,
+        verbose_name="دستهٔ فروشگاه",
+        on_delete=models.PROTECT,
+        related_name="product_links",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["store_product", "store_category"],
+                name="cat_spc_pair_unique",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.store_product_id} -> {self.store_category_id}"
