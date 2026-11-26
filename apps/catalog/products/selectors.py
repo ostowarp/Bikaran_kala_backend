@@ -2,7 +2,7 @@ from django.db.models import Q
 
 from apps.catalog.common.text import split_search_terms
 from apps.catalog.exceptions import CatalogItemNotFoundError
-from apps.catalog.models import Barcode, CatalogProduct
+from apps.catalog.models import Barcode, CatalogProduct, StoreProduct
 
 
 def _base():
@@ -41,12 +41,15 @@ def _filtered(queryset, *, status, brand_id, category_id, is_active, search):
 def visible_to_store_q(store):
     """شرط دیده‌شدن کالا برای یک فروشگاه.
 
-    کالاهای ساختهٔ خود فروشگاه با هر وضعیتی، و کالاهای تأییدشدهٔ فعال همه.
-    (در ۵-۵ کالایی که فروشگاه برایش offer دارد هم به همین‌جا اضافه می‌شود.)
+    کالاهای ساختهٔ خود فروشگاه با هر وضعیتی، کالاهای تأییدشدهٔ فعال همه،
+    و کالاهایی که فروشگاه برایشان StoreProduct ثبت کرده است.
     """
     own = Q(created_by_store=store)
     public = Q(status=CatalogProduct.Status.APPROVED, is_active=True)
-    return own | public
+    offered = Q(
+        pk__in=StoreProduct.objects.filter(store=store).values("variant__product_id")
+    )
+    return own | public | offered
 
 
 def list_products_for_admin(
