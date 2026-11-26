@@ -2,6 +2,7 @@ from apps.catalog.exceptions import CatalogItemNotFoundError
 from apps.catalog.store_products.category_selectors import (
     category_depths,
     category_with_descendant_ids,
+    get_store_categories,
     get_store_category,
     list_store_categories,
 )
@@ -110,3 +111,20 @@ class StoreCategorySelectorTests(StoreCategoryTestBase):
         self.attach(self.offer(self.red), category)
         with self.assertNumQueries(1):
             list(list_store_categories(self.store))
+    def test_get_many_keeps_input_order_and_drops_duplicates(self):
+        first = self.shelf("A")
+        second = self.shelf("B")
+        found = get_store_categories(
+            self.store, [second.pk, first.pk, second.pk]
+        )
+        self.assertEqual([item.pk for item in found], [second.pk, first.pk])
+
+    def test_get_many_with_other_store_category_raises(self):
+        foreign = self.shelf("A", store=self.other_store)
+        with self.assertRaises(CatalogItemNotFoundError):
+            get_store_categories(self.store, [foreign.pk])
+
+    def test_get_many_with_missing_id_raises(self):
+        own = self.shelf("A")
+        with self.assertRaises(CatalogItemNotFoundError):
+            get_store_categories(self.store, [own.pk, MISSING_ID])

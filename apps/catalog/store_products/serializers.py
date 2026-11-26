@@ -96,12 +96,13 @@ class StoreProductSerializer(serializers.ModelSerializer):
     variant = VariantSerializer(read_only=True)
     product = StoreProductProductSerializer(source="variant.product", read_only=True)
     prices = serializers.SerializerMethodField()
+    store_categories = serializers.SerializerMethodField()
 
     class Meta:
         model = StoreProduct
         fields = [
             "id", "sku", "is_active", "created_at", "updated_at",
-            "variant", "product", "prices",
+            "variant", "product", "prices", "store_categories",
         ]
         read_only_fields = fields
 
@@ -115,6 +116,12 @@ class StoreProductSerializer(serializers.ModelSerializer):
             price = by_kind.get(kind)
             result[kind] = StorePriceSerializer(price).data if price else None
         return result
+    def get_store_categories(self, obj):
+        """دسته‌های شخصی همین کالا (دستهٔ غیرفعال‌شده هم نشان داده می‌شود)."""
+        return [
+            {"id": link.store_category_id, "name": link.store_category.name}
+            for link in obj.category_links.all()
+        ]
 
 
 class LookupVariantSerializer(serializers.ModelSerializer):

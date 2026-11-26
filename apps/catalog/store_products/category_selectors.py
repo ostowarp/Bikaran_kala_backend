@@ -53,3 +53,18 @@ def category_with_descendant_ids(store, category):
         )
         result.extend(level)
     return result
+
+
+def get_store_categories(store, category_ids):
+    """چند دستهٔ این فروشگاه با ترتیب ورودی و بدون تکرار.
+
+    اگر حتی یکی ناموجود یا مال فروشگاه دیگر باشد، خطای «پیدا نشد» می‌دهد.
+    """
+    unique = list(dict.fromkeys(category_ids))
+    found = {
+        item.pk: item
+        for item in StoreCategory.objects.filter(store=store, pk__in=unique)
+    }
+    if len(found) != len(unique):
+        raise CatalogItemNotFoundError("دستهٔ فروشگاه پیدا نشد.")
+    return [found[pk] for pk in unique]

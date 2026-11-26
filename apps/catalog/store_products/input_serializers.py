@@ -16,11 +16,23 @@ class StoreProductCreateSerializer(StrictSerializer):
     barcode = serializers.CharField(
         max_length=32, required=False, allow_null=True, default=None
     )
+    store_category_ids = serializers.ListField(
+        child=serializers.IntegerField(min_value=1),
+        required=False,
+        allow_empty=True,
+        max_length=50,
+    )
 
 
 class StoreProductUpdateSerializer(StrictSerializer):
     sku = serializers.CharField(max_length=SKU_MAX, required=False, allow_blank=True)
     is_active = serializers.BooleanField(required=False)
+    store_category_ids = serializers.ListField(
+        child=serializers.IntegerField(min_value=1),
+        required=False,
+        allow_empty=True,
+        max_length=50,
+    )
 
 
 class StorePriceSetSerializer(StrictSerializer):

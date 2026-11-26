@@ -1,4 +1,4 @@
-from django.db.models import Q
+from django.db.models import Prefetch, Q
 
 from apps.catalog.common.text import split_search_terms
 from apps.catalog.exceptions import CatalogItemNotFoundError
@@ -7,6 +7,7 @@ from apps.catalog.models import (
     CatalogProduct,
     ProductVariant,
     StoreProduct,
+    StoreProductCategory,
     VariantBarcode,
 )
 from apps.catalog.products.selectors import visible_to_store_q
@@ -25,6 +26,10 @@ def _base(store):
             "variant__option_values__option",
             "variant__variant_barcodes__barcode",
             "prices__currency",
+            Prefetch(
+                "category_links",
+                queryset=StoreProductCategory.objects.select_related("store_category"),
+            ),
         )
     )
 
@@ -46,11 +51,19 @@ def _barcode_q(code):
     return linked | Q(variant__product_id__in=free)
 
 
-def list_store_products(store, *, search=None, is_active=None):
+def list_store_products(
+    store, *, search=None, is_active=None, store_category_ids=None
+):
     """کالاهای همین فروشگاه. جستجو: نام کالا، نام واریانت، کد داخلی، یا بارکد دقیق."""
     queryset = _base(store)
     if is_active is not None:
         queryset = queryset.filter(is_active=is_active)
+    if store_category_ids is not None:
+        queryset = queryset.filter(
+            pk__in=StoreProductCategory.objects.filter(
+                store_category_id__in=store_category_ids
+            ).values("store_product_id")
+        )
     terms = split_search_terms(search)
     if terms:
         condition = Q()

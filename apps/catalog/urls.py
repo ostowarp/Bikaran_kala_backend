@@ -16,6 +16,7 @@ from .products import seller_variant_views
 from .products import seller_barcode_views
 from .store_products import views as store_product_views
 from .store_products import price_views as store_price_views
+from .store_products import category_views as store_category_views
 urlpatterns = [
     path("admin/catalog/units/", admin_views.UnitListCreateView.as_view(), name="catalog-unit-list"),
     path("admin/catalog/units/<int:unit_id>/", admin_views.UnitDetailView.as_view(), name="catalog-unit-detail"),
@@ -200,6 +201,17 @@ urlpatterns = [
         "stores/<int:store_id>/store-products/<int:store_product_id>/prices/<str:kind>/",
         store_price_views.StorePriceView.as_view(),
         name="store-product-price",
+    ),
+    # Store categories:
+    path(
+        "stores/<int:store_id>/store-categories/",
+        store_category_views.StoreCategoryListCreateView.as_view(),
+        name="store-category-list",
+    ),
+    path(
+        "stores/<int:store_id>/store-categories/<int:category_id>/",
+        store_category_views.StoreCategoryDetailView.as_view(),
+        name="store-category-detail",
     ),
 
 ]

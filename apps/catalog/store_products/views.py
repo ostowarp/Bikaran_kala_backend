@@ -1,3 +1,4 @@
+from django.db import transaction
 from django.db.models import prefetch_related_objects
 from rest_framework import status
 from rest_framework.response import Response
@@ -16,7 +17,7 @@ from apps.catalog.products.seller_views import (
     _store_for,
 )
 
-from . import selectors, services
+from . import category_selectors, category_services, selectors, services
 from .input_serializers import (
     StoreProductCreateSerializer,
     StoreProductUpdateSerializer,
@@ -51,6 +52,26 @@ def _item_response(request, store, store_product_id, *, status_code=status.HTTP_
     return Response(data, status=status_code)
 
 
+def _category_filter_ids(request, store):
+    """?store_category_id= ⇒ شناسهٔ آن دسته و زیرشاخه‌هایش؛ بدون پارامتر ⇒ None."""
+    raw = request.query_params.get("store_category_id")
+    if raw is None or not raw.strip():
+        return None
+    raw = raw.strip()
+    if not raw.isascii() or not raw.isdigit() or len(raw) > 9:
+        raise CatalogValidationError("پارامتر «store_category_id» باید عدد باشد.")
+    category = category_selectors.get_store_category(store, int(raw))
+    return category_selectors.category_with_descendant_ids(store, category)
+
+
+def _categories_from(store, data):
+    """store_category_ids ورودی ⇒ فهرست دسته‌ها؛ نبودن کلید ⇒ None."""
+    ids = data.get("store_category_ids")
+    if ids is None:
+        return None
+    return category_selectors.get_store_categories(store, ids)
+
+
 class StoreProductListCreateView(APIView):
     """GET: فهرست کالاهای همین فروشگاه (?search=، ?is_active=).
     POST: افزودن یک واریانت کاتالوگ به فروشگاه.
@@ -62,6 +83,7 @@ class StoreProductListCreateView(APIView):
             store,
             search=request.query_params.get("search") or None,
             is_active=_parse_bool(request.query_params.get("is_active"), "is_active"),
+            store_category_ids=_category_filter_ids(request, store),
         )
         return _paginate(
             request,
@@ -78,9 +100,20 @@ class StoreProductListCreateView(APIView):
         raw_code = data["barcode"]
         code = normalize_barcode(raw_code) if raw_code is not None else None
         variant = selectors.get_addable_variant(store, data["variant_id"], code)
-        created = services.add_store_product(
-            actor=request.user, store=store, variant=variant, sku=data["sku"]
-        )
+        if data.get("store_category_ids"):
+            _store_for(request, store_id, UPDATE_PERMISSION)
+        categories = _categories_from(store, data)
+        with transaction.atomic():
+            created = services.add_store_product(
+                actor=request.user, store=store, variant=variant, sku=data["sku"]
+            )
+            if categories:
+                category_services.set_product_categories(
+                    actor=request.user,
+                    store=store,
+                    store_product=created,
+                    categories=categories,
+                )
         return _item_response(
             request, store, created.pk, status_code=status.HTTP_201_CREATED
         )
@@ -113,12 +146,23 @@ class StoreProductItemView(APIView):
         store_product = selectors.get_store_product(store, store_product_id)
         serializer = StoreProductUpdateSerializer(data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
-        services.update_store_product(
-            actor=request.user,
-            store=store,
-            store_product=store_product,
-            **serializer.validated_data,
-        )
+        changes = dict(serializer.validated_data)
+        categories = _categories_from(store, changes)
+        changes.pop("store_category_ids", None)
+        with transaction.atomic():
+            services.update_store_product(
+                actor=request.user,
+                store=store,
+                store_product=store_product,
+                **changes,
+            )
+            if categories is not None:
+                category_services.set_product_categories(
+                    actor=request.user,
+                    store=store,
+                    store_product=store_product,
+                    categories=categories,
+                )
         return _item_response(request, store, store_product_id)
 
 
