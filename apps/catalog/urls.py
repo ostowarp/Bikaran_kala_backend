@@ -12,6 +12,7 @@ from .products import barcode_views
 from .products import seller_views as seller_product_views
 from .categories import form_views as category_form_views
 from .products import seller_spec_views
+from .products import seller_variant_views
 urlpatterns = [
     path("admin/catalog/units/", admin_views.UnitListCreateView.as_view(), name="catalog-unit-list"),
     path("admin/catalog/units/<int:unit_id>/", admin_views.UnitDetailView.as_view(), name="catalog-unit-detail"),
@@ -117,6 +118,27 @@ urlpatterns = [
         "stores/<int:store_id>/catalog/products/<int:product_id>/specs/",
         seller_spec_views.StoreProductSpecsView.as_view(),
         name="store-catalog-product-specs",
+    ),
+    # Seller product variants:
+    path(
+        "stores/<int:store_id>/catalog/products/<int:product_id>/variants/",
+        seller_variant_views.StoreVariantCreateView.as_view(),
+        name="store-catalog-variant-create",
+    ),
+    path(
+        "stores/<int:store_id>/catalog/variants/<int:variant_id>/",
+        seller_variant_views.StoreVariantDetailView.as_view(),
+        name="store-catalog-variant-detail",
+    ),
+    path(
+        "stores/<int:store_id>/catalog/variants/<int:variant_id>/options/",
+        seller_variant_views.StoreVariantOptionsView.as_view(),
+        name="store-catalog-variant-options",
+    ),
+    path(
+        "stores/<int:store_id>/catalog/variants/<int:variant_id>/set-default/",
+        seller_variant_views.StoreVariantSetDefaultView.as_view(),
+        name="store-catalog-variant-set-default",
     ),
 
 ]
