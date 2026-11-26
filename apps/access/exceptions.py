@@ -57,3 +57,10 @@ class MemberAlreadyExistsError(APIException):
     status_code = status.HTTP_400_BAD_REQUEST
     default_code = "member_already_exists"
     default_detail = "این کاربر از قبل عضو فعال است."
+
+
+
+class CannotChangeOwnMembershipError(APIException):
+    status_code = status.HTTP_400_BAD_REQUEST
+    default_code = "cannot_change_own_membership"
+    default_detail = "نمی‌توانید وضعیت یا نقش عضویت خودتان را تغییر دهید."

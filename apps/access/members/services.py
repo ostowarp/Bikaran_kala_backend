@@ -10,6 +10,7 @@ from apps.access.checks import (
     is_store_owner,
 )
 from apps.access.exceptions import (
+    CannotChangeOwnMembershipError,
     InvalidRoleError,
     MemberAlreadyExistsError,
     MemberNotFoundError,
@@ -75,7 +76,7 @@ def add_store_member(*, store, user, role, invited_by=None):
         existing.role = role
         existing.is_active = True
         existing.invited_by = invited_by
-        existing.save(update_fields=["role", "is_active", "invited_by"])
+        existing.save(update_fields=["role", "is_active", "invited_by", "updated_at"])
         membership = existing
         reactivated = True
 
@@ -94,6 +95,8 @@ def add_store_member(*, store, user, role, invited_by=None):
 
 @transaction.atomic
 def deactivate_store_member(*, store, user, actor=None):
+    if actor is not None and actor.pk == user.pk:
+        raise CannotChangeOwnMembershipError()
     membership = (
         StoreMembership.objects.select_for_update(of=("self",))
         .select_related("role")
@@ -116,7 +119,7 @@ def deactivate_store_member(*, store, user, actor=None):
             )
 
     membership.is_active = False
-    membership.save(update_fields=["is_active"])
+    membership.save(update_fields=["is_active", "updated_at"])
     log_event(
         action="member.deactivated",
         actor=actor,
@@ -181,7 +184,7 @@ def deactivate_platform_member(*, user, actor=None):
     _assert_platform_codes_allowed(actor, _role_codes(membership.role))
 
     membership.is_active = False
-    membership.save(update_fields=["is_active"])
+    membership.save(update_fields=["is_active", "updated_at"])
     log_event(
         action="platform.member_deactivated",
         actor=actor,
