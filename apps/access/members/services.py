@@ -10,8 +10,10 @@ from apps.access.checks import (
     is_store_owner,
 )
 from apps.access.exceptions import (
+    CannotChangeOwnMembershipError,
     InvalidRoleError,
     MemberAlreadyExistsError,
+    MemberNotActiveError,
     MemberNotFoundError,
     OwnerCannotBeMemberError,
     PrivilegeEscalationError,
@@ -75,7 +77,7 @@ def add_store_member(*, store, user, role, invited_by=None):
         existing.role = role
         existing.is_active = True
         existing.invited_by = invited_by
-        existing.save(update_fields=["role", "is_active", "invited_by"])
+        existing.save(update_fields=["role", "is_active", "invited_by", "updated_at"])
         membership = existing
         reactivated = True
 
@@ -94,6 +96,8 @@ def add_store_member(*, store, user, role, invited_by=None):
 
 @transaction.atomic
 def deactivate_store_member(*, store, user, actor=None):
+    if actor is not None and actor.pk == user.pk:
+        raise CannotChangeOwnMembershipError()
     membership = (
         StoreMembership.objects.select_for_update(of=("self",))
         .select_related("role")
@@ -116,7 +120,7 @@ def deactivate_store_member(*, store, user, actor=None):
             )
 
     membership.is_active = False
-    membership.save(update_fields=["is_active"])
+    membership.save(update_fields=["is_active", "updated_at"])
     log_event(
         action="member.deactivated",
         actor=actor,
@@ -126,6 +130,39 @@ def deactivate_store_member(*, store, user, actor=None):
     )
     return membership
 
+@transaction.atomic
+def change_store_member_role(*, store, user, role, actor=None):
+    """نقش یک عضو فعال را عوض می‌کند. مجوز لازم در لایهٔ API بررسی می‌شود."""
+    if actor is not None and actor.pk == user.pk:
+        raise CannotChangeOwnMembershipError()
+    _check_role_for_store(role, store)
+    membership = (
+        StoreMembership.objects.select_for_update(of=("self",))
+        .select_related("role")
+        .filter(store=store, user=user)
+        .first()
+    )
+    if membership is None:
+        raise MemberNotFoundError()
+    if not membership.is_active:
+        raise MemberNotActiveError()
+    if membership.role_id == role.pk:
+        return membership  # تغییری نیست
+    old_role_name = membership.role.name
+    membership.role = role
+    membership.save(update_fields=["role", "updated_at"])
+    log_event(
+        action="member.role_changed",
+        actor=actor,
+        store=store,
+        target=membership,
+        metadata={
+            "user_id": user.pk,
+            "old_role": old_role_name,
+            "new_role": role.name,
+        },
+    )
+    return membership
 
 # ---------- کارکنان پلتفرم ----------
 
@@ -181,7 +218,7 @@ def deactivate_platform_member(*, user, actor=None):
     _assert_platform_codes_allowed(actor, _role_codes(membership.role))
 
     membership.is_active = False
-    membership.save(update_fields=["is_active"])
+    membership.save(update_fields=["is_active", "updated_at"])
     log_event(
         action="platform.member_deactivated",
         actor=actor,

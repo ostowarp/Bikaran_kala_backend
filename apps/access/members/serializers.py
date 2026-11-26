@@ -27,3 +27,15 @@ class MemberSerializer(serializers.ModelSerializer):
             "created_at",
         ]
         read_only_fields = fields
+
+
+class MemberRoleChangeSerializer(serializers.Serializer):
+    """ورودی تغییر نقش عضو. فیلد ناشناخته رد می‌شود."""
+
+    role_id = serializers.IntegerField(min_value=1)
+
+    def validate(self, attrs):
+        unknown = set(self.initial_data) - set(self.fields)
+        if unknown:
+            raise serializers.ValidationError("فیلد غیرمجاز فرستاده شده است.")
+        return attrs
