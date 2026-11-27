@@ -2,9 +2,10 @@ from django.db import IntegrityError, transaction
 
 from apps.catalog.common.service_helpers import _apply_changes, _check_changes
 from apps.catalog.exceptions import CatalogItemNotFoundError, CatalogValidationError
-from apps.catalog.models import StoreProduct
+from apps.catalog.models import CatalogProduct, PriceKind, StoreProduct
 from apps.core.audit import log_event
 from apps.pricing.models import TaxClass
+from apps.stores.models import StoreStatus
 
 SKU_MAX = 64
 WARRANTY_DAYS_MAX = 3650
@@ -12,6 +13,7 @@ WARRANTY_PROVIDER_MAX = 100
 STORE_PRODUCT_EDITABLE = {
     "sku",
     "is_active",
+    "online_enabled",
     "tax_class",
     "warranty_days",
     "warranty_provider",
@@ -43,6 +45,20 @@ def _check_sellable(variant):
         raise CatalogValidationError("واریانت غیرفعال را نمی‌توان به فروشگاه اضافه کرد.")
     if not variant.product.is_active:
         raise CatalogValidationError("این کالا از سوی مدیریت غیرفعال شده است.")
+
+def _check_can_enable_online(offer, *, is_active):
+    if is_active is not True:
+        raise CatalogValidationError("کالای غیرفعال فروشگاه را نمی‌توان آنلاین کرد.")
+    product = offer.variant.product
+    if product.status != CatalogProduct.Status.APPROVED or not product.is_active:
+        raise CatalogValidationError(
+            "برای عرضه در بازارگاه، کالای کاتالوگ باید فعال و تاییدشده باشد."
+        )
+    if offer.store.status != StoreStatus.ACTIVE:
+        raise CatalogValidationError("فقط فروشگاه فعال می‌تواند کالا را آنلاین کند.")
+    if not offer.prices.filter(kind=PriceKind.SALE).exists():
+        raise CatalogValidationError("برای عرضه در بازارگاه، قیمت فروش لازم است.")
+
 
 def _clean_warranty_days(value):
     if (
@@ -183,6 +199,16 @@ def update_store_product(*, actor, store, store_product, **changes):
             changes.get("warranty_days", offer.warranty_days),
             changes.get("warranty_provider", offer.warranty_provider),
         )
+    if "online_enabled" in changes:
+        online_enabled = changes["online_enabled"]
+        if not isinstance(online_enabled, bool):
+            raise CatalogValidationError(
+                "مقدار عرضه در بازارگاه باید روشن یا خاموش باشد."
+            )
+        if online_enabled and not offer.online_enabled:
+            _check_can_enable_online(
+                offer, is_active=changes.get("is_active", offer.is_active)
+            )
     changed = _apply_changes(offer, changes)
     if changed:
         log_event(
