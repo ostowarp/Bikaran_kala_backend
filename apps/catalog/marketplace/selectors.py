@@ -11,9 +11,11 @@ from django.db.models import (
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
+from apps.catalog.common.text import split_search_terms
 from apps.catalog.exceptions import CatalogItemNotFoundError
 from apps.catalog.models import (
     CatalogProduct,
+    Category,
     PriceKind,
     ProductImage,
     StorePrice,
@@ -64,7 +66,7 @@ def visible_offers():
     ).filter(_has_sellable_sale_price())
 
 
-def list_marketplace_products():
+def list_marketplace_products(*, category_ids=None, brand_id=None, search=None):
     """کالاهای کاتالوگ که حداقل یک پیشنهاد قابل نمایش دارند.
     هر ردیف فیلد store_count دارد: تعداد فروشگاه‌های متفاوت.
     """
@@ -76,7 +78,7 @@ def list_marketplace_products():
         .annotate(total=Count("store", distinct=True))
         .values("total")
     )
-    return (
+    queryset = (
         CatalogProduct.objects.filter(
             is_active=True, status=CatalogProduct.Status.APPROVED
         )
@@ -92,6 +94,17 @@ def list_marketplace_products():
         )
         .order_by("-created_at", "id")
     )
+    if category_ids is not None:
+        queryset = queryset.filter(category_id__in=category_ids)
+    if brand_id is not None:
+        queryset = queryset.filter(brand_id=brand_id)
+    terms = split_search_terms(search)
+    if terms:
+        condition = Q()
+        for term in terms:
+            condition &= Q(name__icontains=term)
+        queryset = queryset.filter(condition)
+    return queryset
 
 
 def get_marketplace_product(product_id):
@@ -166,3 +179,15 @@ def get_marketplace_detail(product_id):
         if image.variant_id is None or image.variant_id in by_variant
     ]
     return product
+
+
+def category_with_descendant_ids(category_id):
+    """شناسهٔ دسته و همهٔ زیرشاخه‌هایش (دسته‌های پلتفرم حداکثر ۳ سطح‌اند)."""
+    result = [category_id]
+    level = [category_id]
+    while level:
+        level = list(
+            Category.objects.filter(parent_id__in=level).values_list("pk", flat=True)
+        )
+        result.extend(level)
+    return result

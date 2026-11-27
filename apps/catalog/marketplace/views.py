@@ -1,6 +1,8 @@
 from rest_framework.response import Response
 
 from apps.catalog.common.view_helpers import _paginate
+from apps.catalog.exceptions import CatalogValidationError
+from apps.catalog.products.views import _parse_int
 from apps.core.base_views import PublicAPIView
 
 from . import selectors
@@ -9,14 +11,28 @@ from .serializers import (
     MarketplaceProductDetailSerializer,
 )
 
+SEARCH_MAX = 100
+
 
 class MarketplaceProductListView(PublicAPIView):
+    """فهرست کالاها. فیلترها: ?category_id= (با زیرشاخه‌ها)، ?brand_id=، ?search=."""
+
     def get(self, request):
-        return _paginate(
-            request,
-            selectors.list_marketplace_products(),
-            MarketplaceProductCardSerializer,
+        params = request.query_params
+        category_id = _parse_int(params.get("category_id"), "category_id")
+        brand_id = _parse_int(params.get("brand_id"), "brand_id")
+        search = (params.get("search") or "").strip()
+        if len(search) > SEARCH_MAX:
+            raise CatalogValidationError(
+                f"عبارت جستجو حداکثر {SEARCH_MAX} نویسه می‌تواند باشد."
+            )
+        category_ids = None
+        if category_id is not None:
+            category_ids = selectors.category_with_descendant_ids(category_id)
+        queryset = selectors.list_marketplace_products(
+            category_ids=category_ids, brand_id=brand_id, search=search or None
         )
+        return _paginate(request, queryset, MarketplaceProductCardSerializer)
 
 
 class MarketplaceProductDetailView(PublicAPIView):
