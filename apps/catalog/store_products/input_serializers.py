@@ -39,6 +39,7 @@ class StoreProductCreateSerializer(StrictSerializer):
 class StoreProductUpdateSerializer(StrictSerializer):
     sku = serializers.CharField(max_length=SKU_MAX, required=False, allow_blank=True)
     is_active = serializers.BooleanField(required=False)
+    online_enabled = serializers.BooleanField(required=False)
     tax_class_id = serializers.IntegerField(
         min_value=1, required=False, allow_null=True
     )
