@@ -1,6 +1,7 @@
 from django.db.models import (
     Count,
     Exists,
+    F,
     IntegerField,
     OuterRef,
     Prefetch,
@@ -11,23 +12,42 @@ from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from apps.catalog.exceptions import CatalogItemNotFoundError
-from apps.catalog.models import CatalogProduct, PriceKind, StorePrice, StoreProduct
-from apps.pricing.models import ExchangeRate
+from apps.catalog.models import (
+    CatalogProduct,
+    PriceKind,
+    ProductImage,
+    StorePrice,
+    StoreProduct,
+)
+from apps.pricing.models import ExchangeRate, StorePricingSettings
 from apps.sellers.models import SellerStatus
 from apps.stores.models import StoreStatus
 
+from .pricing import format_rial, rounding_units, sale_price_rial
+
 
 def _has_sellable_sale_price():
-    """قیمت sale با ارز فعال که یا ارز پایه است یا نرخ شروع‌شده دارد."""
-    has_rate = ExchangeRate.objects.filter(
-        currency=OuterRef("currency"), effective_from__lte=timezone.now()
+    """قیمت فروش باید با ارز فعال، به مبلغ ریالی بیشتر از صفر برسد."""
+    current_rate = (
+        ExchangeRate.objects.filter(
+            currency_id=OuterRef("currency_id"), effective_from__lte=timezone.now()
+        )
+        .order_by("-effective_from", "-id")
+        .values("rate_to_irr")[:1]
+    )
+    unit = Coalesce(
+        "store_product__store__pricing_settings__rounding_unit",
+        StorePricingSettings().rounding_unit,
+        output_field=IntegerField(),
     )
     return Exists(
         StorePrice.objects.filter(
             store_product=OuterRef("pk"),
             kind=PriceKind.SALE,
             currency__is_active=True,
-        ).filter(Q(currency__is_base=True) | Exists(has_rate))
+        )
+        .alias(raw_rial=F("amount") * Subquery(current_rate))
+        .filter(Q(currency__is_base=True) | Q(raw_rial__gte=unit))
     )
 
 
@@ -67,13 +87,21 @@ def list_marketplace_products():
         )
         .filter(store_count__gt=0)
         .select_related("brand", "category")
+        .prefetch_related(
+            Prefetch("images", queryset=_public_images(), to_attr="public_images")
+        )
+        .order_by("-created_at", "id")
     )
 
 
 def get_marketplace_product(product_id):
     """جزئیات یک کالای قابل نمایش؛ در غیر این صورت ۴۰۴."""
     try:
-        return list_marketplace_products().get(pk=product_id)
+        return (
+            list_marketplace_products()
+            .prefetch_related("spec_values")
+            .get(pk=product_id)
+        )
     except CatalogProduct.DoesNotExist:
         raise CatalogItemNotFoundError("کالا پیدا نشد.") from None
 
@@ -95,3 +123,46 @@ def list_product_offers(product):
         )
         .order_by("variant_id", "id")
     )
+def _public_images():
+    """عکس عمومی کالا یا عکس واریانتی که همین کالا برایش پیشنهاد دیدنی دارد."""
+    has_offer = visible_offers().filter(
+        variant_id=OuterRef("variant_id"),
+        variant__product_id=OuterRef("product_id"),
+    )
+    return ProductImage.objects.filter(Q(variant_id__isnull=True) | Exists(has_offer))
+
+
+def get_marketplace_detail(product_id):
+    product = get_marketplace_product(product_id)
+    offers = list(
+        list_product_offers(product).prefetch_related(
+            "variant__option_values__attribute",
+            "variant__option_values__option",
+        )
+    )
+    units = rounding_units(offer.store_id for offer in offers)
+    by_variant = {}
+    store_ids = set()
+
+    for offer in offers:
+        value = sale_price_rial(offer, units)
+        if value is None:
+            continue
+        if offer.variant_id not in by_variant:
+            variant = offer.variant
+            variant.public_offers = []
+            by_variant[variant.pk] = variant
+        offer.price_rial = format_rial(value)
+        by_variant[offer.variant_id].public_offers.append(offer)
+        store_ids.add(offer.store_id)
+
+    if not by_variant:
+        raise CatalogItemNotFoundError("کالا پیدا نشد.")
+
+    product.public_variants = list(by_variant.values())
+    product.store_count = len(store_ids)
+    product.public_images = [
+        image for image in product.public_images
+        if image.variant_id is None or image.variant_id in by_variant
+    ]
+    return product

@@ -1,0 +1,54 @@
+from rest_framework import serializers
+
+from apps.catalog.products.serializers import (
+    OptionValueSerializer,
+    ProductImageSerializer,
+    SpecValueSerializer,
+)
+
+
+class PublicNameSerializer(serializers.Serializer):
+    id = serializers.IntegerField(read_only=True)
+    name = serializers.CharField(read_only=True)
+    slug = serializers.CharField(read_only=True)
+
+
+class PublicBrandSerializer(PublicNameSerializer):
+    logo = serializers.ImageField(read_only=True, allow_null=True)
+
+
+class PublicOfferSerializer(serializers.Serializer):
+    store = PublicNameSerializer(read_only=True)
+    price_rial = serializers.CharField(read_only=True)
+
+
+class PublicVariantSerializer(serializers.Serializer):
+    id = serializers.IntegerField(read_only=True)
+    name = serializers.CharField(read_only=True)
+    is_default = serializers.BooleanField(read_only=True)
+    option_values = OptionValueSerializer(many=True, read_only=True)
+    offers = PublicOfferSerializer(source="public_offers", many=True, read_only=True)
+
+
+class MarketplaceProductCardSerializer(serializers.Serializer):
+    id = serializers.IntegerField(read_only=True)
+    name = serializers.CharField(read_only=True)
+    brand = PublicBrandSerializer(read_only=True, allow_null=True)
+    category = PublicNameSerializer(read_only=True, allow_null=True)
+    main_image = serializers.SerializerMethodField()
+    store_count = serializers.IntegerField(read_only=True)
+
+    def get_main_image(self, obj):
+        for photo in obj.public_images:
+            if photo.is_main and photo.image:
+                return photo.image.url
+        return None
+
+
+class MarketplaceProductDetailSerializer(MarketplaceProductCardSerializer):
+    description = serializers.CharField(read_only=True)
+    spec_values = SpecValueSerializer(many=True, read_only=True)
+    images = ProductImageSerializer(source="public_images", many=True, read_only=True)
+    variants = PublicVariantSerializer(
+        source="public_variants", many=True, read_only=True
+    )

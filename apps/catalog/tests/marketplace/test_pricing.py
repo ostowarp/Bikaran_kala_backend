@@ -58,7 +58,8 @@ class SalePriceRialTests(MarketplaceTestBase):
         self.assertEqual(self.price_of(offer), Decimal("1234500"))
 
     def test_amount_below_rounding_unit_gives_none(self):
-        offer = self.foreign_offer(amount="0.01", rate="1")
+        offer = self.foreign_offer(amount="1", rate="1000")
+        StorePricingSettings.objects.create(store=self.store, rounding_unit=2000)
         self.assertIsNone(self.price_of(offer))
 
     def test_missing_rate_gives_none(self):
