@@ -689,6 +689,10 @@ class StoreProduct(models.Model):
         default="",
     )
     is_active = models.BooleanField("فعال در فروشگاه", default=True)
+    online_enabled = models.BooleanField(
+        "عرضه در بازارگاه",
+        default=False,
+    )
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         verbose_name="ثبت‌کننده",
