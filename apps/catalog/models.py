@@ -613,7 +613,46 @@ class VariantBarcode(models.Model):
         return f"{self.variant_id}: {self.barcode_id}"
 
 
+class ProductImage(models.Model):
+    """عکس یک کالا؛ اختیاری می‌تواند مخصوص یک واریانت باشد."""
 
+    MAX_PER_PRODUCT = 10
+
+    product = models.ForeignKey(
+        CatalogProduct,
+        on_delete=models.CASCADE,
+        related_name="images",
+        verbose_name="کالا",
+    )
+    variant = models.ForeignKey(
+        ProductVariant,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="images",
+        verbose_name="واریانت",
+    )
+    image = models.ImageField("تصویر", upload_to="products/images/")
+    is_main = models.BooleanField("تصویر اصلی", default=False)
+    sort_order = models.PositiveIntegerField("ترتیب", default=0)
+    created_at = models.DateTimeField("تاریخ ثبت", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "تصویر کالا"
+        verbose_name_plural = "تصاویر کالا"
+        ordering = ["sort_order", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["product"],
+                condition=models.Q(is_main=True),
+                name="cat_product_image_one_main",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.product_id} / {self.pk}"
+
+        
 class StoreProduct(models.Model):
     """یک واریانت کاتالوگ در یک فروشگاه؛ بدون کپی‌کردن مشخصات کالا."""
 
