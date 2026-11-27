@@ -31,6 +31,10 @@ class StoreVariantCreateView(APIView):
             product=product,
             name=data["name"],
             option_values=data["options"],
+            weight_grams=data["weight_grams"],
+            length_mm=data["length_mm"],
+            width_mm=data["width_mm"],
+            height_mm=data["height_mm"],
         )
         return _product_response(
             request, store, product_id, status_code=status.HTTP_201_CREATED

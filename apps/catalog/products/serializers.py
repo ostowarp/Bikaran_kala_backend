@@ -45,6 +45,7 @@ class VariantSerializer(serializers.ModelSerializer):
         model = ProductVariant
         fields = [
             "id", "name", "is_default", "is_active", "option_values", "barcodes",
+            "weight_grams", "length_mm", "width_mm", "height_mm",
         ]
         read_only_fields = fields
 
