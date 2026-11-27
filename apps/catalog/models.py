@@ -215,6 +215,7 @@ class Brand(models.Model):
     name = models.CharField("نام برند", max_length=100, unique=True)
     slug = models.SlugField("نامک", max_length=100, unique=True)
     logo_url = models.URLField("آدرس لوگو", max_length=500, blank=True)
+    logo = models.ImageField("لوگو", upload_to="brands/logos/", blank=True)
     short_description = models.CharField("توضیح کوتاه", max_length=255, blank=True)
     website = models.URLField("وب‌سایت", max_length=255, blank=True)
     is_active = models.BooleanField("فعال", default=True)
@@ -256,6 +257,7 @@ class BrandRequest(models.Model):
     )
     proposed_name = models.CharField("نام پیشنهادی", max_length=100)
     logo_url = models.URLField("آدرس لوگو", max_length=500, blank=True)
+    logo = models.ImageField("لوگو", upload_to="brands/request-logos/", blank=True)
     short_description = models.CharField("توضیح کوتاه", max_length=255, blank=True)
     website = models.URLField("وب‌سایت", max_length=255, blank=True)
     status = models.CharField(
