@@ -3,6 +3,7 @@ from rest_framework import serializers
 from apps.catalog.models import Attribute, AttributeOption
 
 from .input_serializers import StrictSerializer
+from .variant_services import DIMENSION_FIELDS
 
 VARIANT_NAME_MAX = 255
 MAX_ID = 2**31 - 1
@@ -11,6 +12,11 @@ MAX_ID = 2**31 - 1
 def _is_valid_id(number):
     return 1 <= number <= MAX_ID
 
+def _dimension_field(name, **extra):
+    maximum = DIMENSION_FIELDS[name][1]
+    return serializers.IntegerField(
+        min_value=1, max_value=maximum, required=False, allow_null=True, **extra
+    )
 
 class OptionsField(serializers.Field):
     """{"3": 20, "4": 31} را به {Attribute: AttributeOption} تبدیل می‌کند."""
@@ -62,6 +68,10 @@ class VariantCreateSerializer(StrictSerializer):
         max_length=VARIANT_NAME_MAX, required=False, allow_blank=True, default=""
     )
     options = OptionsField(required=False, default=dict)
+    weight_grams = _dimension_field("weight_grams", default=None)
+    length_mm = _dimension_field("length_mm", default=None)
+    width_mm = _dimension_field("width_mm", default=None)
+    height_mm = _dimension_field("height_mm", default=None)
 
     def validate(self, attrs):
         if not attrs["name"] and not attrs["options"]:
@@ -76,6 +86,10 @@ class VariantUpdateSerializer(StrictSerializer):
         max_length=VARIANT_NAME_MAX, required=False, allow_blank=True
     )
     is_active = serializers.BooleanField(required=False)
+    weight_grams = _dimension_field("weight_grams")
+    length_mm = _dimension_field("length_mm")
+    width_mm = _dimension_field("width_mm")
+    height_mm = _dimension_field("height_mm")
 
 
 class VariantOptionsSerializer(StrictSerializer):

@@ -14,7 +14,14 @@ from apps.catalog.products.services import _check_store_can_edit
 from apps.core.audit import log_event
 
 VARIANT_NAME_MAX = 255
-VARIANT_EDITABLE = {"name", "is_active"}
+# حدها باید با قیدهای مدل ProductVariant یکی باشند
+DIMENSION_FIELDS = {
+    "weight_grams": ("وزن", 1_000_000),
+    "length_mm": ("طول", 100_000),
+    "width_mm": ("عرض", 100_000),
+    "height_mm": ("ارتفاع", 100_000),
+}
+VARIANT_EDITABLE = {"name", "is_active", *DIMENSION_FIELDS}
 # is_default فقط با set_default_variant عوض می‌شود
 VARIANT_IMMUTABLE = {"product", "is_default"}
 
@@ -38,6 +45,16 @@ def _clean_variant_name(name):
         raise CatalogValidationError("نام واریانت بیش از حد طولانی است.")
     return name
 
+def _clean_dimension(field, value):
+    """عدد صحیح در بازه یا None (یعنی نامشخص)."""
+    if value is None:
+        return None
+    label, maximum = DIMENSION_FIELDS[field]
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise CatalogValidationError(f"{label} باید عدد صحیح باشد.")
+    if not 1 <= value <= maximum:
+        raise CatalogValidationError(f"{label} باید بین 1 و {maximum} باشد.")
+    return value
 
 def _variant_links(product):
     """ویژگی‌های تنوع مجاز دستهٔ کالا: {شناسه ویژگی: ردیف}."""
@@ -107,7 +124,18 @@ def _replace_options(variant, cleaned):
 
 
 @transaction.atomic
-def create_variant(*, actor, store, product, name="", option_values=None):
+def create_variant(
+    *,
+    actor,
+    store,
+    product,
+    name="",
+    option_values=None,
+    weight_grams=None,
+    length_mm=None,
+    width_mm=None,
+    height_mm=None,
+):
     """واریانت جدید (غیرپیش‌فرض). سقف تعداد، همهٔ واریانت‌ها را می‌شمارد."""
     product = _lock_product(store, product.pk)
     if product.variants.count() >= CatalogProduct.MAX_VARIANTS:
@@ -118,7 +146,17 @@ def create_variant(*, actor, store, product, name="", option_values=None):
     cleaned = _clean_option_values(product, option_values)
     _check_unique_combination(product, cleaned)
 
-    variant = ProductVariant.objects.create(product=product, name=name)
+    dimensions = {
+        "weight_grams": weight_grams,
+        "length_mm": length_mm,
+        "width_mm": width_mm,
+        "height_mm": height_mm,
+    }
+    dimensions = {
+        field: _clean_dimension(field, value) for field, value in dimensions.items()
+    }
+    given = {field: value for field, value in dimensions.items() if value is not None}
+    variant = ProductVariant.objects.create(product=product, name=name, **dimensions)
     change = _replace_options(variant, cleaned)
     log_event(
         action="catalog.variant_created",
@@ -129,6 +167,7 @@ def create_variant(*, actor, store, product, name="", option_values=None):
             "product_id": product.pk,
             "name": name,
             "options": change["new"] if change else {},
+            **({"dimensions": given} if given else {}),
         },
     )
     return variant
@@ -141,6 +180,9 @@ def update_variant(*, actor, store, variant, **changes):
     _check_changes(changes, VARIANT_EDITABLE, VARIANT_IMMUTABLE)
     if "name" in changes:
         changes["name"] = _clean_variant_name(changes["name"])
+    for field in DIMENSION_FIELDS:
+        if field in changes:
+            changes[field] = _clean_dimension(field, changes[field])
     if "is_active" in changes and not changes["is_active"] and variant.is_default:
         raise CatalogValidationError(
             "واریانت پیش‌فرض را نمی‌توان غیرفعال کرد. ابتدا پیش‌فرض را عوض کنید."
