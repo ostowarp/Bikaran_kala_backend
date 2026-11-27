@@ -8,6 +8,15 @@ def _logo_address(field_file):
     return field_file.url if field_file else None
 
 
+def _optional_logo_field():
+    return serializers.FileField(
+        required=False,
+        error_messages={
+            "invalid": "لوگو باید یک فایل باشد.",
+            "empty": "فایل لوگو خالی است.",
+        },
+    )
+
 
 class BrandSerializer(serializers.ModelSerializer):
     logo = serializers.SerializerMethodField()
@@ -29,6 +38,7 @@ class BrandCreateSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=100)
     slug = serializers.CharField(max_length=100)
     logo_url = serializers.CharField(max_length=500, required=False, allow_blank=True, default="")
+    logo = _optional_logo_field()
     short_description = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
     website = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
     is_active = serializers.BooleanField(required=False, default=True)
@@ -40,6 +50,7 @@ class BrandUpdateSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=100, required=False)
     slug = serializers.CharField(max_length=100, required=False)
     logo_url = serializers.CharField(max_length=500, required=False, allow_blank=True)
+    logo = _optional_logo_field()
     short_description = serializers.CharField(max_length=255, required=False, allow_blank=True)
     website = serializers.CharField(max_length=255, required=False, allow_blank=True)
     is_active = serializers.BooleanField(required=False)

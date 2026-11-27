@@ -63,7 +63,7 @@ class BrandDetailView(APIView):
     def patch(self, request, brand_id):
         _check(request, BRAND, write=True)
         brand = selectors.get_brand(brand_id)
-        serializer = BrandUpdateSerializer(data=request.data)
+        serializer = BrandUpdateSerializer(data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         brand = services.update_brand(
             actor=request.user, brand=brand, **serializer.validated_data

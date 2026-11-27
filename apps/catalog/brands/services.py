@@ -61,7 +61,7 @@ def _check_brand_unique(name, slug, *, exclude_pk=None):
 
 @transaction.atomic
 def create_brand(
-    *, actor, name, slug, logo_url="", short_description="", website="", is_active=True
+    *, actor, name, slug, logo_url="", short_description="", website="", is_active=True, logo=None
 ):
     values = _clean_brand_values(
         {
@@ -73,7 +73,9 @@ def create_brand(
         }
     )
     _check_brand_unique(values["name"], values["slug"])
-    brand = Brand.objects.create(is_active=is_active, **values)
+    if logo is not None:
+        logo = clean_image(logo, max_bytes=LOGO_MAX_BYTES, label="لوگو")
+    brand = Brand.objects.create(is_active=is_active, logo=logo or "", **values)
     log_event(
         action="catalog.brand_created",
         actor=actor,
@@ -85,8 +87,19 @@ def create_brand(
 
 
 
+def _replace_logo(brand, logo):
+    """لوگوی جدید را ذخیره می‌کند؛ فایل قدیمی بعد از موفقیت تراکنش پاک می‌شود."""
+    old_name = brand.logo.name
+    storage = brand.logo.storage
+    brand.logo.save(logo.name, logo, save=False)
+    brand.save(update_fields=["logo"])
+    if old_name:
+        transaction.on_commit(lambda: storage.delete(old_name))
+
+
 @transaction.atomic
 def update_brand(*, actor, brand, **changes):
+    logo = changes.pop("logo", None)
     _check_changes(changes, BRAND_EDITABLE, set())
     changes = _clean_brand_values(changes)
     _check_brand_unique(
@@ -94,13 +107,22 @@ def update_brand(*, actor, brand, **changes):
         changes.get("slug", brand.slug),
         exclude_pk=brand.pk,
     )
+    if logo is not None:
+        logo = clean_image(logo, max_bytes=LOGO_MAX_BYTES, label="لوگو")
     changed = _apply_changes(brand, changes)
-    if changed:
+    logo_replaced = logo is not None
+    if logo_replaced:
+        _replace_logo(brand, logo)
+    if changed or logo_replaced:
         log_event(
             action="catalog.brand_updated",
             actor=actor,
             target=brand,
-            metadata={"slug": brand.slug, "changed": changed},
+            metadata={
+                "slug": brand.slug,
+                "changed": changed,
+                "logo_replaced": logo_replaced,
+            },
         )
     return brand
 
