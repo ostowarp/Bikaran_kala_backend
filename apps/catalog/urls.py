@@ -15,6 +15,7 @@ from .products import seller_spec_views
 from .products import seller_variant_views
 from .products import seller_barcode_views
 from .products import image_views
+from .products import seller_image_views
 from .store_products import views as store_product_views
 from .store_products import price_views as store_price_views
 from .store_products import category_views as store_category_views
@@ -96,7 +97,7 @@ urlpatterns = [
         barcode_views.VariantBarcodeDetailView.as_view(),
         name="catalog-variant-barcode-detail",
     ),
-    
+
     # Product images:
     path(
         "admin/catalog/products/<int:product_id>/images/",
@@ -165,6 +166,22 @@ urlpatterns = [
         "stores/<int:store_id>/catalog/variants/<int:variant_id>/set-default/",
         seller_variant_views.StoreVariantSetDefaultView.as_view(),
         name="store-catalog-variant-set-default",
+    ),
+    # Seller product images:
+    path(
+        "stores/<int:store_id>/catalog/products/<int:product_id>/images/",
+        seller_image_views.StoreProductImageCreateView.as_view(),
+        name="store-catalog-product-image-create",
+    ),
+    path(
+        "stores/<int:store_id>/catalog/images/<int:image_id>/",
+        seller_image_views.StoreProductImageDetailView.as_view(),
+        name="store-catalog-image-detail",
+    ),
+    path(
+        "stores/<int:store_id>/catalog/images/<int:image_id>/main/",
+        seller_image_views.StoreProductImageSetMainView.as_view(),
+        name="store-catalog-image-main",
     ),
 
     # Seller product barcodes:

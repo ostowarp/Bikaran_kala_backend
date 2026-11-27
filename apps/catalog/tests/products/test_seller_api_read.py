@@ -31,7 +31,7 @@ LIST_FIELDS = {
     "unit", "unit_name", "description", "is_active", "status",
     "created_at", "updated_at", "is_mine", "can_edit",
 }
-DETAIL_FIELDS = LIST_FIELDS | {"variants", "spec_values", "barcodes"}
+DETAIL_FIELDS = LIST_FIELDS | {"variants", "spec_values", "barcodes", "images"}
 
 
 def _list_url(store):
