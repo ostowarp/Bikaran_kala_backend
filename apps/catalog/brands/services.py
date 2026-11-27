@@ -1,6 +1,11 @@
+import uuid
+from pathlib import Path
+
+from django.core.files.base import ContentFile
 from django.db import transaction
 from django.utils import timezone
 
+from apps.catalog.common.images import LOGO_MAX_BYTES, clean_image
 from apps.catalog.common.service_helpers import (
     _apply_changes,
     _check_changes,
@@ -117,10 +122,9 @@ def _lock_pending_request(brand_request):
 
 @transaction.atomic
 def create_brand_request(
-    *, actor, store, proposed_name, logo_url="", short_description="", website=""
+    *, actor, store, proposed_name, logo=None, short_description="", website=""
 ):
     proposed_name = _require_text(proposed_name, "نام پیشنهادی برند", 100)
-    logo_url = _optional_text(logo_url, "آدرس لوگو", 500)
     short_description = _optional_text(short_description, "توضیح کوتاه", 255)
     website = _optional_text(website, "وب‌سایت", 255)
 
@@ -134,11 +138,14 @@ def create_brand_request(
     if already_pending:
         raise CatalogValidationError("درخواست در انتظار بررسی برای این برند وجود دارد.")
 
+    if logo is not None:
+        logo = clean_image(logo, max_bytes=LOGO_MAX_BYTES, label="لوگو")
+
     brand_request = BrandRequest.objects.create(
         store=store,
         requested_by=actor,
         proposed_name=proposed_name,
-        logo_url=logo_url,
+        logo=logo or "",
         short_description=short_description,
         website=website,
     )
@@ -150,6 +157,16 @@ def create_brand_request(
     )
     return brand_request
 
+
+
+def _copy_logo(source):
+    """از فایل لوگوی درخواست یک نسخهٔ مستقل می‌سازد (خالی ⇒ رشتهٔ خالی)."""
+    if not source:
+        return ""
+    with source.open("rb") as handle:
+        content = handle.read()
+    extension = Path(source.name).suffix.lower()
+    return ContentFile(content, name=f"{uuid.uuid4().hex}{extension}")
 
 
 
@@ -164,6 +181,7 @@ def approve_brand_request(*, actor, brand_request, slug, name=None):
         name=name,
         slug=slug,
         logo_url=brand_request.logo_url,
+        logo=_copy_logo(brand_request.logo),
         short_description=brand_request.short_description,
         website=brand_request.website,
     )

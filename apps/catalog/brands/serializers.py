@@ -75,6 +75,12 @@ class SellerBrandRequestSerializer(serializers.ModelSerializer):
 
 class SellerBrandRequestCreateSerializer(serializers.Serializer):
     proposed_name = serializers.CharField(max_length=100)
-    logo_url = serializers.CharField(max_length=500, required=False, allow_blank=True, default="")
+    logo = serializers.FileField(
+        error_messages={
+            "required": "بارگذاری لوگوی برند الزامی است.",
+            "invalid": "لوگو باید یک فایل باشد.",
+            "empty": "فایل لوگو خالی است.",
+        }
+    )
     short_description = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
     website = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
