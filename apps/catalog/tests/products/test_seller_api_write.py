@@ -18,7 +18,7 @@ DETAIL_FIELDS = {
     "id", "name", "brand", "brand_name", "category", "category_name",
     "unit", "unit_name", "description", "is_active", "status",
     "created_at", "updated_at", "is_mine", "can_edit",
-    "variants", "spec_values", "barcodes",
+    "variants", "spec_values", "barcodes", "images",
 }
 
 

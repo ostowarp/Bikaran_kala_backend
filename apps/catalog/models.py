@@ -1,6 +1,6 @@
 from django.db import models
 from django.conf import settings
-from django.core.validators import MaxValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator
 
 
 class Unit(models.Model):
@@ -215,6 +215,7 @@ class Brand(models.Model):
     name = models.CharField("نام برند", max_length=100, unique=True)
     slug = models.SlugField("نامک", max_length=100, unique=True)
     logo_url = models.URLField("آدرس لوگو", max_length=500, blank=True)
+    logo = models.ImageField("لوگو", upload_to="brands/logos/", blank=True)
     short_description = models.CharField("توضیح کوتاه", max_length=255, blank=True)
     website = models.URLField("وب‌سایت", max_length=255, blank=True)
     is_active = models.BooleanField("فعال", default=True)
@@ -256,6 +257,7 @@ class BrandRequest(models.Model):
     )
     proposed_name = models.CharField("نام پیشنهادی", max_length=100)
     logo_url = models.URLField("آدرس لوگو", max_length=500, blank=True)
+    logo = models.ImageField("لوگو", upload_to="brands/request-logos/", blank=True)
     short_description = models.CharField("توضیح کوتاه", max_length=255, blank=True)
     website = models.URLField("وب‌سایت", max_length=255, blank=True)
     status = models.CharField(
@@ -375,6 +377,30 @@ class ProductVariant(models.Model):
     name = models.CharField("نام واریانت", max_length=255, blank=True)
     is_default = models.BooleanField("پیش‌فرض", default=False)
     is_active = models.BooleanField("فعال", default=True)
+    weight_grams = models.PositiveIntegerField(
+        "وزن (گرم)",
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(1), MaxValueValidator(1_000_000)],
+    )
+    length_mm = models.PositiveIntegerField(
+        "طول (میلی‌متر)",
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(1), MaxValueValidator(100_000)],
+    )
+    width_mm = models.PositiveIntegerField(
+        "عرض (میلی‌متر)",
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(1), MaxValueValidator(100_000)],
+    )
+    height_mm = models.PositiveIntegerField(
+        "ارتفاع (میلی‌متر)",
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(1), MaxValueValidator(100_000)],
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -385,6 +411,26 @@ class ProductVariant(models.Model):
                 fields=["product"],
                 condition=models.Q(is_default=True),
                 name="uniq_default_variant_per_product",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(weight_grams__isnull=True)
+                | models.Q(weight_grams__gte=1, weight_grams__lte=1_000_000),
+                name="cat_variant_weight_range",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(length_mm__isnull=True)
+                | models.Q(length_mm__gte=1, length_mm__lte=100_000),
+                name="cat_variant_length_range",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(width_mm__isnull=True)
+                | models.Q(width_mm__gte=1, width_mm__lte=100_000),
+                name="cat_variant_width_range",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(height_mm__isnull=True)
+                | models.Q(height_mm__gte=1, height_mm__lte=100_000),
+                name="cat_variant_height_range",
             ),
         ]
 
@@ -567,7 +613,46 @@ class VariantBarcode(models.Model):
         return f"{self.variant_id}: {self.barcode_id}"
 
 
+class ProductImage(models.Model):
+    """عکس یک کالا؛ اختیاری می‌تواند مخصوص یک واریانت باشد."""
 
+    MAX_PER_PRODUCT = 10
+
+    product = models.ForeignKey(
+        CatalogProduct,
+        on_delete=models.CASCADE,
+        related_name="images",
+        verbose_name="کالا",
+    )
+    variant = models.ForeignKey(
+        ProductVariant,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="images",
+        verbose_name="واریانت",
+    )
+    image = models.ImageField("تصویر", upload_to="products/images/")
+    is_main = models.BooleanField("تصویر اصلی", default=False)
+    sort_order = models.PositiveIntegerField("ترتیب", default=0)
+    created_at = models.DateTimeField("تاریخ ثبت", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "تصویر کالا"
+        verbose_name_plural = "تصاویر کالا"
+        ordering = ["sort_order", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["product"],
+                condition=models.Q(is_main=True),
+                name="cat_product_image_one_main",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.product_id} / {self.pk}"
+
+        
 class StoreProduct(models.Model):
     """یک واریانت کاتالوگ در یک فروشگاه؛ بدون کپی‌کردن مشخصات کالا."""
 

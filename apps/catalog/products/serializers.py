@@ -3,6 +3,7 @@ from rest_framework import serializers
 from apps.catalog.models import (
     Barcode,
     CatalogProduct,
+    ProductImage,
     ProductSpecValue,
     ProductVariant,
     VariantBarcode,
@@ -45,6 +46,7 @@ class VariantSerializer(serializers.ModelSerializer):
         model = ProductVariant
         fields = [
             "id", "name", "is_default", "is_active", "option_values", "barcodes",
+            "weight_grams", "length_mm", "width_mm", "height_mm",
         ]
         read_only_fields = fields
 
@@ -60,6 +62,15 @@ class BarcodeSerializer(serializers.ModelSerializer):
     class Meta:
         model = Barcode
         fields = ["id", "code"]
+        read_only_fields = fields
+
+
+class ProductImageSerializer(serializers.ModelSerializer):
+    variant_id = serializers.IntegerField(read_only=True, allow_null=True)
+
+    class Meta:
+        model = ProductImage
+        fields = ["id", "variant_id", "image", "is_main", "sort_order"]
         read_only_fields = fields
 
 
@@ -89,7 +100,10 @@ class ProductDetailSerializer(ProductSerializer):
     variants = VariantSerializer(many=True, read_only=True)
     spec_values = SpecValueSerializer(many=True, read_only=True)
     barcodes = BarcodeSerializer(many=True, read_only=True)
+    images = ProductImageSerializer(many=True, read_only=True)
 
     class Meta(ProductSerializer.Meta):
-        fields = ProductSerializer.Meta.fields + ["variants", "spec_values", "barcodes"]
+        fields = ProductSerializer.Meta.fields + [
+            "variants", "spec_values", "barcodes", "images",
+        ]
         read_only_fields = fields

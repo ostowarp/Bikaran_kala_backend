@@ -40,6 +40,10 @@ class VariantCreateView(APIView):
             product=product,
             name=data["name"],
             option_values=data["options"],
+            weight_grams=data["weight_grams"],
+            length_mm=data["length_mm"],
+            width_mm=data["width_mm"],
+            height_mm=data["height_mm"],
         )
         return _variant_response(variant.pk, status_code=status.HTTP_201_CREATED)
 

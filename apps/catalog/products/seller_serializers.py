@@ -4,6 +4,7 @@ from apps.catalog.models import CatalogProduct
 
 from .serializers import (
     BarcodeSerializer,
+    ProductImageSerializer,
     ProductSerializer,
     SpecValueSerializer,
     VariantSerializer,
@@ -52,11 +53,13 @@ class SellerProductDetailSerializer(SellerProductSerializer):
     variants = VariantSerializer(many=True, read_only=True)
     spec_values = SpecValueSerializer(many=True, read_only=True)
     barcodes = BarcodeSerializer(many=True, read_only=True)
+    images = ProductImageSerializer(many=True, read_only=True)
 
     class Meta(SellerProductSerializer.Meta):
         fields = SellerProductSerializer.Meta.fields + [
             "variants",
             "spec_values",
             "barcodes",
+            "images",
         ]
         read_only_fields = fields
