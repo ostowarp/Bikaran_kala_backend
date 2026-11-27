@@ -150,7 +150,7 @@ class StoreProductScanView(APIView):
 
 
 class StoreProductItemView(APIView):
-    """GET: جزئیات. PATCH: ویرایش sku و is_active (فروشگاه دیگر ⇒ ۴۰۴)."""
+    """GET: جزئیات. PATCH: ویرایش کالای فروشگاه (فروشگاه دیگر ⇒ ۴۰۴)."""
 
     def get(self, request, store_id, store_product_id):
         store = _store_for(request, store_id)

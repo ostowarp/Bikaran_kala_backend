@@ -102,7 +102,7 @@ class StoreProductSerializer(serializers.ModelSerializer):
     class Meta:
         model = StoreProduct
         fields = [
-            "id", "sku", "is_active", "created_at", "updated_at",
+            "id", "sku", "is_active", "online_enabled", "created_at", "updated_at",
             "variant", "product", "prices", "store_categories",
             "tax_class", "warranty_days", "warranty_provider",
         ]
