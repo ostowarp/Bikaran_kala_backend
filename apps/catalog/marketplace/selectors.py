@@ -66,6 +66,16 @@ def visible_offers():
     ).filter(_has_sellable_sale_price())
 
 
+def _inactive_category_lookups():
+    """مسیرهای is_active برای دسته و همهٔ والدهای ممکنش (به اندازهٔ MAX_DEPTH)."""
+    lookups = []
+    path = "category"
+    for _ in range(Category.MAX_DEPTH):
+        lookups.append(f"{path}__is_active")
+        path += "__parent"
+    return lookups
+
+
 def list_marketplace_products(*, category_ids=None, brand_id=None, search=None):
     """کالاهای کاتالوگ که حداقل یک پیشنهاد قابل نمایش دارند.
     هر ردیف فیلد store_count دارد: تعداد فروشگاه‌های متفاوت.
@@ -94,6 +104,9 @@ def list_marketplace_products(*, category_ids=None, brand_id=None, search=None):
         )
         .order_by("-created_at", "id")
     )
+    for lookup in _inactive_category_lookups():
+        queryset = queryset.exclude(**{lookup: False})
+    queryset = queryset.exclude(brand__is_active=False)
     if category_ids is not None:
         queryset = queryset.filter(category_id__in=category_ids)
     if brand_id is not None:
