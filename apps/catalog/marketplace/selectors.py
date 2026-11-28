@@ -11,16 +11,22 @@ from django.db.models import (
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
+from apps.catalog.categories.attribute_selectors import effective_links
 from apps.catalog.common.text import split_search_terms
 from apps.catalog.exceptions import CatalogItemNotFoundError
 from apps.catalog.models import (
+    Attribute,
+    AttributeOption,
     Brand,
     CatalogProduct,
     Category,
+    CategoryAttribute,
     PriceKind,
     ProductImage,
+    ProductSpecValue,
     StorePrice,
     StoreProduct,
+    VariantOptionValue,
 )
 from apps.pricing.models import ExchangeRate, StorePricingSettings
 from apps.sellers.models import SellerStatus
@@ -217,3 +223,133 @@ def list_marketplace_brand_options(*, category_ids=None):
         .annotate(product_count=Count("products", distinct=True))
         .order_by("name", "id")
     )
+
+
+def _filterable_links(category):
+    """ردیف‌های قابل فیلتر با ویژگی گزینه‌دار.
+    اگر ویژگی در والد و فرزند هر دو ثبت شده، ردیف دستهٔ نزدیک‌تر می‌ماند.
+    """
+    nearest = {}
+    for link in effective_links(category):
+        nearest[link.attribute_id] = link
+    return [
+        link
+        for link in nearest.values()
+        if link.is_filterable and link.attribute.value_type in Attribute.OPTION_TYPES
+    ]
+
+
+def _spec_option_counts(product_pks, attribute_ids):
+    rows = (
+        ProductSpecValue.objects.filter(
+            product_id__in=product_pks,
+            attribute_id__in=attribute_ids,
+            option__isnull=False,
+        )
+        .order_by()
+        .values("option_id")
+        .annotate(total=Count("product", distinct=True))
+    )
+    return {row["option_id"]: row["total"] for row in rows}
+
+
+def _variant_option_counts(product_pks, attribute_ids):
+    rows = (
+        VariantOptionValue.objects.filter(
+            variant_id__in=visible_offers().values("variant_id"),
+            variant__product_id__in=product_pks,
+            attribute_id__in=attribute_ids,
+        )
+        .order_by()
+        .values("option_id")
+        .annotate(total=Count("variant__product", distinct=True))
+    )
+    return {row["option_id"]: row["total"] for row in rows}
+
+
+def list_marketplace_attribute_options(*, category_id=None):
+    """فیلترهای مشخصات یک دسته (با زیرشاخه‌ها). بدون دسته یا ناشناخته: فهرست خالی."""
+    if category_id is None:
+        return []
+    category = Category.objects.filter(pk=category_id).first()
+    if category is None:
+        return []
+    links = _filterable_links(category)
+    if not links:
+        return []
+    product_pks = list_marketplace_products(
+        category_ids=category_with_descendant_ids(category_id)
+    ).values("pk")
+    spec_ids = [
+        link.attribute_id for link in links if link.role == CategoryAttribute.Role.SPEC
+    ]
+    variant_ids = [
+        link.attribute_id
+        for link in links
+        if link.role == CategoryAttribute.Role.VARIANT
+    ]
+    counts = {}
+    if spec_ids:
+        counts.update(_spec_option_counts(product_pks, spec_ids))
+    if variant_ids:
+        counts.update(_variant_option_counts(product_pks, variant_ids))
+    options = AttributeOption.objects.filter(
+        attribute_id__in=[link.attribute_id for link in links],
+        is_active=True,
+        pk__in=list(counts),
+    )
+    by_attribute = {}
+    for option in options:
+        by_attribute.setdefault(option.attribute_id, []).append(
+            {
+                "id": option.pk,
+                "name": option.label,
+                "color_code": option.color_code,
+                "product_count": counts[option.pk],
+            }
+        )
+    result = []
+    for link in links:
+        option_list = by_attribute.get(link.attribute_id)
+        if option_list:
+            result.append(
+                {
+                    "id": link.attribute_id,
+                    "name": link.attribute.name,
+                    "value_type": link.attribute.value_type,
+                    "options": option_list,
+                }
+            )
+    return result
+
+
+def filter_by_options(queryset, option_ids):
+    """گزینه‌های یک ویژگی «یا»، ویژگی‌های متفاوت «و». شناسهٔ ناشناخته: خالی."""
+    if not option_ids:
+        return queryset
+    wanted = set(option_ids)
+    pairs = list(
+        AttributeOption.objects.filter(pk__in=wanted).values_list("attribute_id", "pk")
+    )
+    if len(pairs) != len(wanted):
+        return queryset.none()
+    groups = {}
+    for attribute_id, option_id in pairs:
+        groups.setdefault(attribute_id, []).append(option_id)
+    visible_variants = visible_offers().values("variant_id")
+    for group in groups.values():
+        queryset = queryset.filter(
+            Exists(
+                ProductSpecValue.objects.filter(
+                    product_id=OuterRef("pk"), option_id__in=group
+                )
+            )
+            | Exists(
+                VariantOptionValue.objects.filter(
+                    variant__product_id=OuterRef("pk"),
+                    option_id__in=group,
+                    variant_id__in=visible_variants,
+                )
+            )
+        )
+    return queryset

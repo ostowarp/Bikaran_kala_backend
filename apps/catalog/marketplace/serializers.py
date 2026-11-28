@@ -56,3 +56,17 @@ class MarketplaceProductDetailSerializer(MarketplaceProductCardSerializer):
 
 class BrandFilterOptionSerializer(PublicBrandSerializer):
     product_count = serializers.IntegerField(read_only=True)
+
+
+class AttributeOptionFilterSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    name = serializers.CharField()
+    color_code = serializers.CharField()
+    product_count = serializers.IntegerField()
+
+
+class AttributeFilterOptionSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    name = serializers.CharField()
+    value_type = serializers.CharField()
+    options = AttributeOptionFilterSerializer(many=True)

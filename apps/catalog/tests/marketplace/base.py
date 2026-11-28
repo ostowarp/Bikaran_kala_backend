@@ -4,7 +4,14 @@ from django.test import TestCase
 
 from apps.access.factories import make_store
 from apps.catalog.factories import make_product, make_variant
-from apps.catalog.models import CatalogProduct, PriceKind, StorePrice, StoreProduct
+from apps.catalog.models import (
+    CatalogProduct,
+    PriceKind,
+    ProductSpecValue,
+    StorePrice,
+    StoreProduct,
+    VariantOptionValue,
+)
 from apps.pricing.factories import get_base_currency
 from apps.sellers.models import Seller, SellerStatus
 from apps.stores.models import Store, StoreStatus
@@ -58,3 +65,26 @@ class MarketplaceTestBase(TestCase):
 
     def ids(self, queryset):
         return {row.pk for row in queryset}
+
+    def listed_product(self, category=None, *, offer=True):
+        """کالای APPROVED با یک واریانت (و پیشنهاد قابل نمایش). (کالا، واریانت) برمی‌گردد."""
+        product = make_product(
+            store=self.store,
+            created_by=self.owner,
+            status=Status.APPROVED,
+            category=category,
+        )
+        variant = make_variant(product, name="V", is_default=True)
+        if offer:
+            self.offer(variant)
+        return product, variant
+
+    def add_spec(self, product, option):
+        return ProductSpecValue.objects.create(
+            product=product, attribute=option.attribute, option=option
+        )
+
+    def add_variant_option(self, variant, option):
+        return VariantOptionValue.objects.create(
+            variant=variant, attribute=option.attribute, option=option
+        )

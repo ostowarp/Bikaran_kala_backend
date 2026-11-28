@@ -42,7 +42,7 @@ class MarketplaceFilterOptionsApiTests(MarketplaceTestBase):
         self.make_listed(brand=brand)
         response = self.api.get(self.url)
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(set(response.data), {"brands"})
+        self.assertEqual(set(response.data), {"brands", "attributes"})
         self.assertEqual(len(response.data["brands"]), 1)
         row = response.data["brands"][0]
         self.assertEqual(set(row), ROW_FIELDS)
