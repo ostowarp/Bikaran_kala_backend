@@ -7,6 +7,7 @@ from apps.core.base_views import PublicAPIView
 
 from . import selectors
 from .serializers import (
+    BrandFilterOptionSerializer,
     MarketplaceProductCardSerializer,
     MarketplaceProductDetailSerializer,
 )
@@ -39,3 +40,23 @@ class MarketplaceProductDetailView(PublicAPIView):
     def get(self, request, product_id):
         product = selectors.get_marketplace_detail(product_id)
         return Response(MarketplaceProductDetailSerializer(product).data)
+
+
+class MarketplaceFilterOptionsView(PublicAPIView):
+    """گزینه‌های فیلتر. ?category_id= (با زیرشاخه‌ها) فقط گزینه‌های همان دسته را می‌دهد."""
+
+    def get(self, request):
+        category_id = _parse_int(
+            request.query_params.get("category_id"), "category_id"
+        )
+        category_ids = None
+        if category_id is not None:
+            category_ids = selectors.category_with_descendant_ids(category_id)
+        brands = selectors.list_marketplace_brand_options(category_ids=category_ids)
+        return Response(
+            {
+                "brands": BrandFilterOptionSerializer(
+                    brands, many=True, context={"request": request}
+                ).data
+            }
+        )

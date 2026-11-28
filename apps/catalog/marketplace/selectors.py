@@ -14,6 +14,7 @@ from django.utils import timezone
 from apps.catalog.common.text import split_search_terms
 from apps.catalog.exceptions import CatalogItemNotFoundError
 from apps.catalog.models import (
+    Brand,
     CatalogProduct,
     Category,
     PriceKind,
@@ -204,3 +205,15 @@ def category_with_descendant_ids(category_id):
         )
         result.extend(level)
     return result
+
+
+def list_marketplace_brand_options(*, category_ids=None):
+    """برندهای فعالی که حداقل یک کالای قابل‌نمایش دارند، با product_count.
+    category_ids اگر داده شود فقط کالاهای همان دسته‌ها شمرده می‌شوند.
+    """
+    product_ids = list_marketplace_products(category_ids=category_ids).values("pk")
+    return (
+        Brand.objects.filter(is_active=True, products__in=product_ids)
+        .annotate(product_count=Count("products", distinct=True))
+        .order_by("name", "id")
+    )

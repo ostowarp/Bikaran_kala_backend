@@ -52,3 +52,7 @@ class MarketplaceProductDetailSerializer(MarketplaceProductCardSerializer):
     variants = PublicVariantSerializer(
         source="public_variants", many=True, read_only=True
     )
+
+
+class BrandFilterOptionSerializer(PublicBrandSerializer):
+    product_count = serializers.IntegerField(read_only=True)
