@@ -5,7 +5,7 @@ from apps.catalog.exceptions import CatalogValidationError
 from apps.catalog.products.views import _parse_int
 from apps.core.base_views import PublicAPIView
 
-from . import selectors
+from . import ordering, selectors
 from .serializers import (
     AttributeFilterOptionSerializer,
     BrandFilterOptionSerializer,
@@ -46,6 +46,7 @@ class MarketplaceProductListView(PublicAPIView):
         category_id = _parse_int(params.get("category_id"), "category_id")
         brand_id = _parse_int(params.get("brand_id"), "brand_id")
         option_ids = _parse_id_list(params.get("options"), "options")
+        sort = ordering.parse_sort(params.get("sort"))
         search = (params.get("search") or "").strip()
         if len(search) > SEARCH_MAX:
             raise CatalogValidationError(
@@ -58,6 +59,7 @@ class MarketplaceProductListView(PublicAPIView):
             category_ids=category_ids, brand_id=brand_id, search=search or None
         )
         queryset = selectors.filter_by_options(queryset, option_ids)
+        queryset = ordering.apply_listing_order(queryset, sort)
         return _paginate(request, queryset, MarketplaceProductCardSerializer)
 
 

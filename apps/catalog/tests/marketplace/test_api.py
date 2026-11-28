@@ -13,7 +13,15 @@ from apps.pricing.models import StorePricingSettings
 from .base import MISSING_ID, MarketplaceTestBase, Status, make_active_store
 
 
-CARD_FIELDS = {"id", "name", "brand", "category", "main_image", "store_count"}
+CARD_FIELDS = {
+    "id",
+    "name",
+    "brand",
+    "category",
+    "main_image",
+    "store_count",
+    "min_price_rial",
+}
 
 
 class MarketplaceApiTests(MarketplaceTestBase):

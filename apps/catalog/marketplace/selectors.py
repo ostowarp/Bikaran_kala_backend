@@ -176,6 +176,7 @@ def get_marketplace_detail(product_id):
     units = rounding_units(offer.store_id for offer in offers)
     by_variant = {}
     store_ids = set()
+    prices = []
 
     for offer in offers:
         value = sale_price_rial(offer, units)
@@ -186,6 +187,7 @@ def get_marketplace_detail(product_id):
             variant.public_offers = []
             by_variant[variant.pk] = variant
         offer.price_rial = format_rial(value)
+        prices.append(value)
         by_variant[offer.variant_id].public_offers.append(offer)
         store_ids.add(offer.store_id)
 
@@ -194,6 +196,7 @@ def get_marketplace_detail(product_id):
 
     product.public_variants = list(by_variant.values())
     product.store_count = len(store_ids)
+    product.min_price = min(prices)
     product.public_images = [
         image for image in product.public_images
         if image.variant_id is None or image.variant_id in by_variant

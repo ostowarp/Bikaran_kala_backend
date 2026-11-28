@@ -6,6 +6,8 @@ from apps.catalog.products.serializers import (
     SpecValueSerializer,
 )
 
+from .pricing import format_rial
+
 
 class PublicNameSerializer(serializers.Serializer):
     id = serializers.IntegerField(read_only=True)
@@ -37,12 +39,17 @@ class MarketplaceProductCardSerializer(serializers.Serializer):
     category = PublicNameSerializer(read_only=True, allow_null=True)
     main_image = serializers.SerializerMethodField()
     store_count = serializers.IntegerField(read_only=True)
+    min_price_rial = serializers.SerializerMethodField()
 
     def get_main_image(self, obj):
         for photo in obj.public_images:
             if photo.is_main and photo.image:
                 return photo.image.url
         return None
+
+    def get_min_price_rial(self, obj):
+        value = getattr(obj, "min_price", None)
+        return None if value is None else format_rial(value)
 
 
 class MarketplaceProductDetailSerializer(MarketplaceProductCardSerializer):
