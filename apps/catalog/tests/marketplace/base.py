@@ -1,4 +1,5 @@
 from decimal import Decimal
+from django.core.cache import cache
 
 from django.test import TestCase
 
@@ -31,6 +32,8 @@ def make_active_store():
 
 class MarketplaceTestBase(TestCase):
     def setUp(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
         self.owner, self.store = make_active_store()
         self.product = make_product(
             store=self.store,
