@@ -1,6 +1,9 @@
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+
 from apps.catalog.exceptions import CatalogValidationError
 from apps.catalog.factories import make_category
-from apps.catalog.models import PriceKind
+from apps.catalog.models import CatalogProduct, PriceKind
 from apps.catalog.store_products import price_services, services
 from apps.core.models import AuditLog
 from apps.pricing.factories import make_currency
@@ -165,3 +168,30 @@ class OnlineEnabledServiceTests(StoreProductTestBase):
         self.item.refresh_from_db()
         self.assertEqual(self.item.sku, "SKU-LEGACY")
         self.assertTrue(self.item.online_enabled)
+
+    def test_enabling_locks_catalog_product(self):
+        self._set_price()
+        with CaptureQueriesContext(connection) as queries:
+            with self.captureOnCommitCallbacks(execute=True):
+                self._update(online_enabled=True)
+
+        table = CatalogProduct._meta.db_table
+        locked_product_queries = [
+            query["sql"]
+            for query in queries.captured_queries
+            if f'FROM "{table}"' in query["sql"]
+            and "FOR UPDATE" in query["sql"]
+        ]
+        self.assertEqual(len(locked_product_queries), 1)
+        self.item.refresh_from_db()
+        self.assertTrue(self.item.online_enabled)
+
+    def test_online_check_uses_fresh_product_category(self):
+        self._set_price()
+        cached_product = self.item.variant.product
+        CatalogProduct.objects.filter(pk=self.product.pk).update(category=None)
+        self.assertEqual(cached_product.category_id, self.category.pk)
+        with self.assertRaisesMessage(
+            CatalogValidationError, "کالا باید دسته داشته باشد"
+        ):
+            services._check_can_enable_online(self.item, is_active=True)
