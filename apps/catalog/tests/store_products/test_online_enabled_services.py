@@ -1,4 +1,5 @@
 from apps.catalog.exceptions import CatalogValidationError
+from apps.catalog.factories import make_category
 from apps.catalog.models import PriceKind
 from apps.catalog.store_products import price_services, services
 from apps.core.models import AuditLog
@@ -15,6 +16,9 @@ class OnlineEnabledServiceTests(StoreProductTestBase):
         self.store.save(update_fields=["status"])
         self.item = self.offer(self.red)
         self.currency = make_currency()
+        self.category = make_category()
+        self.product.category = self.category
+        self.product.save(update_fields=["category"])
 
     def _set_price(self, kind=PriceKind.SALE):
         return price_services.set_price(
@@ -137,3 +141,27 @@ class OnlineEnabledServiceTests(StoreProductTestBase):
                     self._update(online_enabled=value)
         self.item.refresh_from_db()
         self.assertFalse(self.item.online_enabled)
+
+    def test_rejects_product_without_category(self):
+        self._set_price()
+        self.product.category = None
+        self.product.save(update_fields=["category"])
+        self._assert_cannot_enable()
+
+    def test_disabling_does_not_need_category(self):
+        self._mark_already_online()
+        self.product.category = None
+        self.product.save(update_fields=["category"])
+        with self.captureOnCommitCallbacks(execute=True):
+            self._update(online_enabled=False)
+        self.item.refresh_from_db()
+        self.assertFalse(self.item.online_enabled)
+
+    def test_editing_sku_of_online_offer_without_category_is_allowed(self):
+        self._mark_already_online()
+        self.product.category = None
+        self.product.save(update_fields=["category"])
+        self._update(sku="SKU-LEGACY")
+        self.item.refresh_from_db()
+        self.assertEqual(self.item.sku, "SKU-LEGACY")
+        self.assertTrue(self.item.online_enabled)

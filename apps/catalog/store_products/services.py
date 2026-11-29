@@ -55,6 +55,10 @@ def _check_can_enable_online(offer, *, is_active):
         raise CatalogValidationError(
             "برای عرضه در بازارگاه، کالای کاتالوگ باید فعال و تاییدشده باشد."
         )
+    if product.category_id is None:
+        raise CatalogValidationError(
+            "برای عرضه در بازارگاه، کالا باید دسته داشته باشد."
+        )
     if offer.store.status != StoreStatus.ACTIVE:
         raise CatalogValidationError("فقط فروشگاه فعال می‌تواند کالا را آنلاین کند.")
     if not offer.prices.filter(kind=PriceKind.SALE).exists():

@@ -2,7 +2,7 @@ from django.urls import reverse
 from rest_framework.test import APIClient
 
 from apps.access.factories import add_member
-from apps.catalog.factories import client_for, items
+from apps.catalog.factories import client_for, items, make_category
 from apps.catalog.models import PriceKind, StoreProduct
 from apps.catalog.store_products import price_services
 from apps.pricing.factories import make_currency
@@ -18,6 +18,9 @@ class OnlineEnabledApiTests(StoreProductTestBase):
         self.store.save(update_fields=["status"])
         self.client = client_for(self.owner)
         self.item = self.offer(self.red)
+        self.category = make_category()
+        self.product.category = self.category
+        self.product.save(update_fields=["category"])
 
     def list_url(self):
         return reverse("store-product-list", args=[self.store.pk])
@@ -152,3 +155,11 @@ class OnlineEnabledApiTests(StoreProductTestBase):
         response = self.patch(sku="SKU-1")
         self.assertEqual(response.status_code, 200)
         self.assertIs(response.data["online_enabled"], True)
+
+    def test_patch_for_product_without_category_is_400(self):
+        self.give_sale_price()
+        self.product.category = None
+        self.product.save(update_fields=["category"])
+        response = self.patch(online_enabled=True)
+        self.assertEqual(response.status_code, 400)
+        self.assert_still_offline()
