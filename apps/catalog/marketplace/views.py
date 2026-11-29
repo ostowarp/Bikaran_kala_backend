@@ -1,4 +1,5 @@
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 
 from apps.catalog.common.view_helpers import _paginate
 from apps.catalog.exceptions import CatalogValidationError
@@ -17,6 +18,15 @@ SEARCH_MAX = 100
 
 
 MAX_OPTION_IDS = 50
+
+THROTTLE_SCOPE = "marketplace_read"
+
+
+class MarketplacePublicView(PublicAPIView):
+    """پایهٔ سه endpoint بازارگاه: عمومی، با سقف تعداد درخواست برای هر آی‌پی."""
+
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = THROTTLE_SCOPE
 
 
 def _parse_id_list(value, name):
@@ -38,7 +48,7 @@ def _parse_id_list(value, name):
     return ids or None
 
 
-class MarketplaceProductListView(PublicAPIView):
+class MarketplaceProductListView(MarketplacePublicView):
     """فهرست کالاها. فیلترها: ?category_id= (با زیرشاخه‌ها)، ?brand_id=، ?search=."""
 
     def get(self, request):
@@ -63,13 +73,13 @@ class MarketplaceProductListView(PublicAPIView):
         return _paginate(request, queryset, MarketplaceProductCardSerializer)
 
 
-class MarketplaceProductDetailView(PublicAPIView):
+class MarketplaceProductDetailView(MarketplacePublicView):
     def get(self, request, product_id):
         product = selectors.get_marketplace_detail(product_id)
         return Response(MarketplaceProductDetailSerializer(product).data)
 
 
-class MarketplaceFilterOptionsView(PublicAPIView):
+class MarketplaceFilterOptionsView(MarketplacePublicView):
     """گزینه‌های فیلتر. ?category_id= (با زیرشاخه‌ها) فقط گزینه‌های همان دسته را می‌دهد."""
 
     def get(self, request):

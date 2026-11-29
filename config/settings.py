@@ -177,6 +177,7 @@ REST_FRAMEWORK = {
         "auth_register": "5/hour",
         "auth_refresh": "30/min",
         "invitation_accept": "20/hour",
+        "marketplace_read": "120/min",
     },
 }
 
