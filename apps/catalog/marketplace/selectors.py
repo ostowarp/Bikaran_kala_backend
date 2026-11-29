@@ -205,7 +205,7 @@ def get_marketplace_detail(product_id):
 
 
 def category_with_descendant_ids(category_id):
-    """شناسهٔ دسته و همهٔ زیرشاخه‌هایش (دسته‌های پلتفرم حداکثر ۳ سطح‌اند)."""
+    """شناسهٔ دسته و همهٔ زیرشاخه‌هایش (دسته‌های پلتفرم حداکثر ۵ سطح‌اند)."""
     result = [category_id]
     level = [category_id]
     while level:

@@ -5,8 +5,9 @@ from apps.catalog.models import Category
 
 
 def _categories():
+    parents = "__".join(["parent"] * (Category.MAX_DEPTH - 1))
     return (
-        Category.objects.select_related("parent__parent")
+        Category.objects.select_related(parents)
         .annotate(children_count=Count("children"))
         .order_by("sort_order", "id")
     )

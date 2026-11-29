@@ -91,9 +91,9 @@ class AttributeOption(models.Model):
         return f"{self.attribute.code}: {self.label}"
 
 class Category(models.Model):
-    """دسته‌بندی سراسری سایت (درختی، حداکثر ۳ سطح). فقط ادمین پلتفرم مدیریتش می‌کند."""
+    """دسته‌بندی سراسری سایت (درختی، حداکثر ۵ سطح). فقط ادمین پلتفرم مدیریتش می‌کند."""
 
-    MAX_DEPTH = 3
+    MAX_DEPTH = 5
 
     parent = models.ForeignKey(
         "self",

@@ -55,6 +55,21 @@ class MarketplaceFilterTests(MarketplaceTestBase):
         in_leaf = self.product_in("B", category=self.leaf)
         self.assertEqual(self.found(category_id=self.leaf.pk), {in_leaf.pk})
 
+    def test_category_filter_reaches_fifth_level(self):
+        level4 = Category.objects.create(
+            name="Level4", slug="level4", parent=self.leaf
+        )
+        level5 = Category.objects.create(
+            name="Level5", slug="level5", parent=level4
+        )
+        in_level5 = self.product_in("E", category=level5)
+        in_leaf = self.product_in("F", category=self.leaf)
+        both = {in_level5.pk, in_leaf.pk}
+        self.assertEqual(self.found(category_id=self.root.pk), both)
+        self.assertEqual(self.found(category_id=self.leaf.pk), both)
+        self.assertEqual(self.found(category_id=level4.pk), {in_level5.pk})
+        self.assertEqual(self.found(category_id=level5.pk), {in_level5.pk})
+
     def test_unknown_category_gives_empty_list(self):
         self.product_in("A", category=self.root)
         self.assertEqual(self.found(category_id=999999), set())

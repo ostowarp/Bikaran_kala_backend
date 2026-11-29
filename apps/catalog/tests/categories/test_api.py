@@ -123,11 +123,21 @@ class CategoryApiCreateTests(TestCase):
         response = self.post({"name": "الف", "slug": "a", "default_unit_id": 999999})
         self.assertEqual(response.status_code, 400)
 
-    def test_fourth_level_rejected(self):
+    def test_fifth_level_allowed(self):
         l1 = make_category("یک", "l1")
         l2 = make_category("دو", "l2", parent=l1)
         l3 = make_category("سه", "l3", parent=l2)
-        response = self.post({"name": "چهار", "slug": "l4", "parent_id": l3.pk})
+        l4 = make_category("چهار", "l4", parent=l3)
+        response = self.post({"name": "پنج", "slug": "l5", "parent_id": l4.pk})
+        self.assertEqual(response.data["depth"], 5)
+
+    def test_sixth_level_rejected(self):
+        l1 = make_category("یک", "l1")
+        l2 = make_category("دو", "l2", parent=l1)
+        l3 = make_category("سه", "l3", parent=l2)
+        l4 = make_category("چهار", "l4", parent=l3)
+        l5 = make_category("پنج", "l5", parent=l4)
+        response = self.post({"name": "شش", "slug": "l6", "parent_id": l5.pk})
         self.assertEqual(response.status_code, 400)
 
 
