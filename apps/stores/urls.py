@@ -1,5 +1,6 @@
 from django.urls import path
 
+from .business_categories.views import BusinessCategoryListView
 from .platform_admin.views import (
     AdminStoreDetailView,
     AdminStoreListView,
@@ -10,6 +11,11 @@ from .profile.views import StoreDetailView, StoreListCreateView
 urlpatterns = [
     path("stores/", StoreListCreateView.as_view(), name="store-list-create"),
     path("stores/<int:pk>/", StoreDetailView.as_view(), name="store-detail"),
+    path(
+        "business-categories/",
+        BusinessCategoryListView.as_view(),
+        name="business-category-list",
+    ),
     path("admin/stores/", AdminStoreListView.as_view(), name="admin-store-list"),
     path(
         "admin/stores/<int:store_id>/",
