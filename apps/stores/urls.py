@@ -5,7 +5,7 @@ from .platform_admin.views import (
     AdminStoreListView,
     AdminStoreStatusView,
 )
-from .views import StoreDetailView, StoreListCreateView
+from .profile.views import StoreDetailView, StoreListCreateView
 
 urlpatterns = [
     path("stores/", StoreListCreateView.as_view(), name="store-list-create"),

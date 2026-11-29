@@ -7,7 +7,7 @@ from rest_framework.views import APIView
 from apps.access.permissions import get_store_with_permission
 
 from . import selectors, services
-from .exceptions import SellerRequiredError, StoreSlugAlreadyExistsError
+from apps.stores.exceptions import SellerRequiredError, StoreSlugAlreadyExistsError
 from .serializers import StoreCreateSerializer, StoreSerializer, StoreUpdateSerializer
 
 

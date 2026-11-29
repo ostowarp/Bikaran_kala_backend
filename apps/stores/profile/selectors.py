@@ -2,7 +2,7 @@ from django.db.models import Q
 
 from apps.access.models import StoreMembership
 
-from .models import Store
+from apps.stores.models import Store
 
 
 def get_stores_for_user(user):

@@ -12,7 +12,7 @@ from apps.stores.exceptions import (
 )
 from apps.stores.models import StoreStatus
 from apps.stores.platform_admin.services import change_store_status
-from apps.stores.services import create_store
+from apps.stores.profile.services import create_store
 
 
 def make_seller_and_store(*, activate_seller=True):

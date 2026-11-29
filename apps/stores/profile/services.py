@@ -3,8 +3,8 @@ from django.utils.text import slugify
 
 from apps.core.audit import log_event
 
-from .exceptions import SellerRequiredError, StoreSlugAlreadyExistsError
-from .models import Store, StoreStatus
+from apps.stores.exceptions import SellerRequiredError, StoreSlugAlreadyExistsError
+from apps.stores.models import Store, StoreStatus
 
 
 

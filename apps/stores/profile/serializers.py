@@ -3,7 +3,7 @@ from rest_framework import serializers
 
 from apps.accounts.identifiers import normalize_phone_number, phone_number_validator
 
-from .models import Store
+from apps.stores.models import Store
 from django.utils.text import slugify
 
 
