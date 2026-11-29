@@ -51,6 +51,29 @@ class InactiveCategoryAndBrandTests(MarketplaceTestBase):
         self.deactivate(root)
         self.assertNotIn(self.product.pk, self.visible())
 
+    def five_levels(self):
+        levels = [make_category()]
+        for _ in range(4):
+            levels.append(make_category(parent=levels[-1]))
+        return levels
+
+    def test_inactive_root_of_five_level_category_hides_product(self):
+        levels = self.five_levels()
+        self.place(self.product, category=levels[4])
+        self.deactivate(levels[0])
+        self.assertNotIn(self.product.pk, self.visible())
+
+    def test_inactive_fourth_level_category_hides_product(self):
+        levels = self.five_levels()
+        self.place(self.product, category=levels[4])
+        self.deactivate(levels[3])
+        self.assertNotIn(self.product.pk, self.visible())
+
+    def test_active_five_level_category_is_visible(self):
+        levels = self.five_levels()
+        self.place(self.product, category=levels[4])
+        self.assertIn(self.product.pk, self.visible())
+
     def test_inactive_category_keeps_other_categories_visible(self):
         hidden_category = make_category()
         other_category = make_category()
