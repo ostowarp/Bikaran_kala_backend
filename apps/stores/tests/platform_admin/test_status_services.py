@@ -5,13 +5,13 @@ from apps.core.models import AuditLog
 from apps.sellers.models import SellerStatus, SellerType
 from apps.sellers.services import change_seller_status, register_seller
 
-from .exceptions import (
+from apps.stores.exceptions import (
     InvalidStoreTransitionError,
     SellerNotActiveError,
     StoreReasonRequiredError,
 )
-from .models import StoreStatus
-from .services import change_store_status, create_store
+from apps.stores.models import StoreStatus
+from apps.stores.services import change_store_status, create_store
 
 
 def make_seller_and_store(*, activate_seller=True):
