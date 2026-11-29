@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import Store, StoreStatus
+from apps.stores.models import Store, StoreStatus
 
 
 class AdminStoreListSerializer(serializers.ModelSerializer):

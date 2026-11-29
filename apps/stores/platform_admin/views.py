@@ -8,18 +8,18 @@ from rest_framework.views import APIView
 from apps.access.checks import has_platform_permission
 from apps.access.permissions import require_platform_permission
 
-from . import admin_selectors, services
-from .admin_serializers import (
+from . import selectors, services
+from .serializers import (
     AdminStoreDetailSerializer,
     AdminStoreListSerializer,
     AdminStoreStatusSerializer,
 )
-from .exceptions import (
+from apps.stores.exceptions import (
     InvalidStoreTransitionError,
     SellerNotActiveError,
     StoreReasonRequiredError,
 )
-from .models import Store, StoreStatus
+from apps.stores.models import Store, StoreStatus
 
 VIEW_PERMISSION = "platform.sellers.store.view"
 APPROVE_PERMISSION = "platform.sellers.store.approve"
@@ -56,7 +56,7 @@ class AdminStoreListView(generics.ListAPIView):
         if getattr(self, "swagger_fake_view", False):
             return Store.objects.none()
         require_platform_permission(self.request.user, VIEW_PERMISSION)
-        return admin_selectors.list_stores_for_admin(
+        return selectors.list_stores_for_admin(
             status=self.request.query_params.get("status")
         )
 
@@ -67,7 +67,7 @@ class AdminStoreDetailView(APIView):
     @extend_schema(responses={200: AdminStoreDetailSerializer})
     def get(self, request, store_id):
         require_platform_permission(request.user, VIEW_PERMISSION)
-        store = admin_selectors.get_store_for_admin(store_id)
+        store = selectors.get_store_for_admin(store_id)
         if store is None:
             raise NotFound("فروشگاه پیدا نشد.")
         return Response(AdminStoreDetailSerializer(store).data)
@@ -90,7 +90,7 @@ class AdminStoreStatusView(APIView):
         serializer = AdminStoreStatusSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        store = admin_selectors.get_store_for_admin(store_id)
+        store = selectors.get_store_for_admin(store_id)
         if store is None:
             raise NotFound("فروشگاه پیدا نشد.")
 
@@ -119,5 +119,5 @@ class AdminStoreStatusView(APIView):
                 {"seller": ["ابتدا باید فروشنده این فروشگاه فعال شود."]}
             )
 
-        updated = admin_selectors.get_store_for_admin(updated.pk)
+        updated = selectors.get_store_for_admin(updated.pk)
         return Response(AdminStoreDetailSerializer(updated).data)
