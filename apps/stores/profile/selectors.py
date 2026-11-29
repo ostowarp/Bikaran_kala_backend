@@ -12,7 +12,7 @@ def get_stores_for_user(user):
     ).values("store_id")
     return Store.objects.filter(
         Q(seller__owner=user) | Q(pk__in=member_store_ids)
-    )
+    ).select_related("business_category")
 
 
 def get_store_by_id_for_user(*, user, store_id):

@@ -2,12 +2,26 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
 from apps.accounts.identifiers import normalize_phone_number, phone_number_validator
+from apps.catalog.products.input_serializers import StrictSerializer
 
-from apps.stores.models import Store
+from apps.stores.models import BusinessCategory, Store
 from django.utils.text import slugify
 
 
 class StoreSerializer(serializers.ModelSerializer):
+    logo = serializers.SerializerMethodField()
+    business_category = serializers.SerializerMethodField()
+
+    def get_logo(self, obj):
+        """آدرس لوگو (مثل /media/stores/logos/x.png) یا None اگر لوگو ندارد."""
+        return obj.logo.url if obj.logo else None
+
+    def get_business_category(self, obj):
+        """نوع کسب‌وکار به شکل {id, name} یا None."""
+        category = obj.business_category
+        if category is None:
+            return None
+        return {"id": category.id, "name": category.name}
     class Meta:
         model = Store
         fields = [
@@ -16,6 +30,9 @@ class StoreSerializer(serializers.ModelSerializer):
             "slug",
             "phone_number",
             "address",
+            "logo",
+            "description",
+            "business_category",
             "status",
             "created_at",
             "updated_at",
@@ -51,10 +68,23 @@ class StoreCreateSerializer(serializers.Serializer):
 
 
 
-class StoreUpdateSerializer(serializers.Serializer):
+class StoreUpdateSerializer(StrictSerializer):
     name = serializers.CharField(max_length=150, required=False)
     phone_number = serializers.CharField(max_length=20, required=False)
     address = serializers.CharField(required=False, allow_blank=True)
+    description = serializers.CharField(
+        max_length=1000, required=False, allow_blank=True
+    )
+    business_category_id = serializers.PrimaryKeyRelatedField(
+        queryset=BusinessCategory.objects.filter(is_active=True),
+        source="business_category",
+        required=False,
+        allow_null=True,
+        error_messages={
+            "does_not_exist": "نوع کسب‌وکار انتخاب‌شده وجود ندارد یا غیرفعال است.",
+            "incorrect_type": "شناسهٔ نوع کسب‌وکار باید عدد باشد.",
+        },
+    )
 
     def validate_phone_number(self, value):
         if not value:

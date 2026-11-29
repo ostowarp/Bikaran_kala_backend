@@ -50,5 +50,7 @@ class StoreDetailView(APIView):
         store = get_store_with_permission(request.user, pk, "store.profile.update")
         serializer = StoreUpdateSerializer(data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
-        updated_store = services.update_store(store=store, **serializer.validated_data)
+        updated_store = services.update_store(
+            actor=request.user, store=store, **serializer.validated_data
+        )
         return Response(StoreSerializer(updated_store).data)

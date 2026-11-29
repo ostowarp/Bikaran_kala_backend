@@ -50,12 +50,37 @@ def create_store(*, user, name, phone_number, slug=None, address=""):
     return store
 
 
+PROFILE_FIELDS = (
+    "name",
+    "phone_number",
+    "address",
+    "description",
+    "business_category",
+)
+
+
 @transaction.atomic
-def update_store(*, store, **fields):
-    """به‌روزرسانی اطلاعات فروشگاه (نام، تلفن، آدرس). وضعیت فقط از طریق ادمین تغییر می‌کند."""
-    allowed_fields = {"name", "phone_number", "address"}
-    for field, value in fields.items():
-        if field in allowed_fields:
+def update_store(*, actor, store, **changes):
+    """به‌روزرسانی پروفایل فروشگاه. وضعیت فقط از طریق ادمین تغییر می‌کند."""
+    unknown = set(changes) - set(PROFILE_FIELDS)
+    if unknown:
+        raise ValueError(f"Unknown store fields: {sorted(unknown)}")
+
+    changed = []
+    for field, value in changes.items():
+        if getattr(store, field) != value:
             setattr(store, field, value)
-    store.save()
+            changed.append(field)
+
+    if not changed:
+        return store
+
+    store.save(update_fields=[*changed, "updated_at"])
+    log_event(
+        action="store.profile_updated",
+        actor=actor,
+        store=store,
+        target=store,
+        metadata={"changed": sorted(changed)},
+    )
     return store
