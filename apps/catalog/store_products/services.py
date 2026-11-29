@@ -46,6 +46,7 @@ def _check_sellable(variant):
     if not variant.product.is_active:
         raise CatalogValidationError("این کالا از سوی مدیریت غیرفعال شده است.")
 
+
 def _check_can_enable_online(offer, *, is_active):
     if is_active is not True:
         raise CatalogValidationError("کالای غیرفعال فروشگاه را نمی‌توان آنلاین کرد.")

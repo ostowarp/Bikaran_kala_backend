@@ -156,6 +156,8 @@ def list_product_offers(product):
         )
         .order_by("variant_id", "id")
     )
+
+
 def _public_images():
     """عکس عمومی کالا یا عکس واریانتی که همین کالا برایش پیشنهاد دیدنی دارد."""
     has_offer = visible_offers().filter(
