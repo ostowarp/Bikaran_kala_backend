@@ -181,3 +181,5 @@ cython_debug/
 .cursorindexingignore
 # Uploaded media files
 media/
+# Private uploaded files (store stamp)
+private_media/

@@ -1,4 +1,5 @@
 from django.db import models
+from .storage import PrivateMediaStorage
 
 
 class StoreStatus(models.TextChoices):
@@ -21,6 +22,12 @@ class Store(models.Model):
     logo = models.ImageField(
         "لوگوی فروشگاه",
         upload_to="stores/logos/",
+        blank=True,
+    )
+    stamp = models.ImageField(
+        "مهر فروشگاه",
+        upload_to="stores/stamps/",
+        storage=PrivateMediaStorage(),
         blank=True,
     )
     description = models.CharField(
