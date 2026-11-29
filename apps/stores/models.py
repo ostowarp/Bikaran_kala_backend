@@ -18,6 +18,24 @@ class Store(models.Model):
     slug = models.SlugField("شناسه آدرس (Slug)", max_length=150, unique=True, allow_unicode=True)
     phone_number = models.CharField("شماره تماس فروشگاه", max_length=11)
     address = models.TextField("آدرس فروشگاه", blank=True)
+    logo = models.ImageField(
+        "لوگوی فروشگاه",
+        upload_to="stores/logos/",
+        blank=True,
+    )
+    description = models.CharField(
+        "توضیحات فروشگاه",
+        max_length=1000,
+        blank=True,
+    )
+    business_category = models.ForeignKey(
+        "stores.BusinessCategory",
+        on_delete=models.PROTECT,
+        related_name="stores",
+        null=True,
+        blank=True,
+        verbose_name="نوع کسب و کار",
+    )
     status = models.CharField(
         "وضعیت",
         max_length=20,
