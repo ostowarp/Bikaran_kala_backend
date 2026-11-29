@@ -9,8 +9,8 @@ from apps.core.models import AuditLog
 from apps.sellers.models import SellerStatus, SellerType
 from apps.sellers.services import change_seller_status, register_seller
 
-from .models import StoreStatus
-from .services import create_store
+from apps.stores.models import StoreStatus
+from apps.stores.profile.services import create_store
 
 VIEW = "platform.sellers.store.view"
 APPROVE = "platform.sellers.store.approve"

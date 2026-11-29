@@ -1,4 +1,4 @@
-from .models import Store
+from apps.stores.models import Store
 
 
 def list_stores_for_admin(*, status=None):

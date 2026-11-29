@@ -148,6 +148,8 @@ STATIC_URL = 'static/'
 # Uploaded files (brand logos, product images)
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
+# Private files (store stamp): stored outside MEDIA_ROOT and never served by URL
+PRIVATE_MEDIA_ROOT = BASE_DIR / "private_media"
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
