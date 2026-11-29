@@ -1,5 +1,9 @@
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+
 from apps.catalog.exceptions import CatalogValidationError
-from apps.catalog.models import PriceKind
+from apps.catalog.factories import make_category
+from apps.catalog.models import CatalogProduct, PriceKind
 from apps.catalog.store_products import price_services, services
 from apps.core.models import AuditLog
 from apps.pricing.factories import make_currency
@@ -15,6 +19,9 @@ class OnlineEnabledServiceTests(StoreProductTestBase):
         self.store.save(update_fields=["status"])
         self.item = self.offer(self.red)
         self.currency = make_currency()
+        self.category = make_category()
+        self.product.category = self.category
+        self.product.save(update_fields=["category"])
 
     def _set_price(self, kind=PriceKind.SALE):
         return price_services.set_price(
@@ -137,3 +144,54 @@ class OnlineEnabledServiceTests(StoreProductTestBase):
                     self._update(online_enabled=value)
         self.item.refresh_from_db()
         self.assertFalse(self.item.online_enabled)
+
+    def test_rejects_product_without_category(self):
+        self._set_price()
+        self.product.category = None
+        self.product.save(update_fields=["category"])
+        self._assert_cannot_enable()
+
+    def test_disabling_does_not_need_category(self):
+        self._mark_already_online()
+        self.product.category = None
+        self.product.save(update_fields=["category"])
+        with self.captureOnCommitCallbacks(execute=True):
+            self._update(online_enabled=False)
+        self.item.refresh_from_db()
+        self.assertFalse(self.item.online_enabled)
+
+    def test_editing_sku_of_online_offer_without_category_is_allowed(self):
+        self._mark_already_online()
+        self.product.category = None
+        self.product.save(update_fields=["category"])
+        self._update(sku="SKU-LEGACY")
+        self.item.refresh_from_db()
+        self.assertEqual(self.item.sku, "SKU-LEGACY")
+        self.assertTrue(self.item.online_enabled)
+
+    def test_enabling_locks_catalog_product(self):
+        self._set_price()
+        with CaptureQueriesContext(connection) as queries:
+            with self.captureOnCommitCallbacks(execute=True):
+                self._update(online_enabled=True)
+
+        table = CatalogProduct._meta.db_table
+        locked_product_queries = [
+            query["sql"]
+            for query in queries.captured_queries
+            if f'FROM "{table}"' in query["sql"]
+            and "FOR UPDATE" in query["sql"]
+        ]
+        self.assertEqual(len(locked_product_queries), 1)
+        self.item.refresh_from_db()
+        self.assertTrue(self.item.online_enabled)
+
+    def test_online_check_uses_fresh_product_category(self):
+        self._set_price()
+        cached_product = self.item.variant.product
+        CatalogProduct.objects.filter(pk=self.product.pk).update(category=None)
+        self.assertEqual(cached_product.category_id, self.category.pk)
+        with self.assertRaisesMessage(
+            CatalogValidationError, "کالا باید دسته داشته باشد"
+        ):
+            services._check_can_enable_online(self.item, is_active=True)
