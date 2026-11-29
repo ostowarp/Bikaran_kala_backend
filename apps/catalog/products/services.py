@@ -13,6 +13,7 @@ from apps.catalog.models import (
     CatalogProduct,
     CategoryAttribute,
     ProductVariant,
+    StoreProduct,
     VariantOptionValue,
 )
 from apps.core.audit import log_event
@@ -164,6 +165,13 @@ def update_product(*, actor, store, product, **changes):
         category = changes["category"]
         new_id = category.pk if category is not None else None
         if new_id != product.category_id:
+            if category is None and StoreProduct.objects.filter(
+                variant__product_id=product.pk,
+                online_enabled=True,
+            ).exists():
+                raise CatalogValidationError(
+                    "تا وقتی فروش آنلاین روشن است، نمی‌توان دستهٔ کالا را خالی کرد."
+                )
             _check_category(category)
             _check_category_compatible(product, category)
             current_unit = changes["unit"] if "unit" in changes else product.unit
