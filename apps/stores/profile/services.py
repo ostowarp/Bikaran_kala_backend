@@ -1,6 +1,7 @@
 from django.db import transaction
 from django.utils.text import slugify
 
+from apps.catalog.common.images import LOGO_MAX_BYTES, clean_image
 from apps.core.audit import log_event
 
 from apps.stores.exceptions import SellerRequiredError, StoreSlugAlreadyExistsError
@@ -60,11 +61,15 @@ PROFILE_FIELDS = (
 
 
 @transaction.atomic
-def update_store(*, actor, store, **changes):
+def update_store(*, actor, store, logo=None, remove_logo=False, **changes):
     """به‌روزرسانی پروفایل فروشگاه. وضعیت فقط از طریق ادمین تغییر می‌کند."""
     unknown = set(changes) - set(PROFILE_FIELDS)
     if unknown:
         raise ValueError(f"Unknown store fields: {sorted(unknown)}")
+    if logo is not None and remove_logo:
+        raise ValueError("logo and remove_logo cannot be used together")
+    if logo is not None:
+        logo = clean_image(logo, max_bytes=LOGO_MAX_BYTES, label="لوگو")
 
     changed = []
     for field, value in changes.items():
@@ -72,10 +77,23 @@ def update_store(*, actor, store, **changes):
             setattr(store, field, value)
             changed.append(field)
 
+    old_logo_name = ""
+    storage = store.logo.storage
+    if logo is not None:
+        old_logo_name = store.logo.name
+        store.logo.save(logo.name, logo, save=False)
+        changed.append("logo")
+    elif remove_logo and store.logo:
+        old_logo_name = store.logo.name
+        store.logo = ""
+        changed.append("logo")
+
     if not changed:
         return store
 
     store.save(update_fields=[*changed, "updated_at"])
+    if old_logo_name:
+        transaction.on_commit(lambda: storage.delete(old_logo_name))
     log_event(
         action="store.profile_updated",
         actor=actor,

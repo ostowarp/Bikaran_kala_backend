@@ -85,6 +85,15 @@ class StoreUpdateSerializer(StrictSerializer):
             "incorrect_type": "شناسهٔ نوع کسب‌وکار باید عدد باشد.",
         },
     )
+    logo = serializers.FileField(
+        required=False,
+        error_messages={
+            "invalid": "لوگو باید به صورت فایل ارسال شود.",
+            "no_name": "فایل لوگو نام ندارد.",
+            "empty": "فایل لوگو خالی است.",
+        },
+    )
+    remove_logo = serializers.BooleanField(required=False)
 
     def validate_phone_number(self, value):
         if not value:
@@ -95,4 +104,11 @@ class StoreUpdateSerializer(StrictSerializer):
         except DjangoValidationError:
             raise serializers.ValidationError("شماره موبایل معتبر نیست. نمونه: 09121234567")
         return phone
+
+    def validate(self, attrs):
+        if "logo" in attrs and attrs.get("remove_logo"):
+            raise serializers.ValidationError(
+                "همزمان نمی‌توان لوگو گذاشت و حذف کرد."
+            )
+        return attrs
 
