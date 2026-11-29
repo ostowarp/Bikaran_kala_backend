@@ -40,4 +40,3 @@ class Migration(migrations.Migration):
             seed_business_categories, migrations.RunPython.noop
         )
     ]
-    
