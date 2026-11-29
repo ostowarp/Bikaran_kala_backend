@@ -36,3 +36,23 @@ class Store(models.Model):
 
     def __str__(self):
         return f"{self.name} ({self.seller.name})"
+
+
+class BusinessCategory(models.Model):
+    """نوع کسب‌وکار فروشگاه (مثل «پوشاک»). جدا از دستهٔ کالا است.
+
+    حذف نمی‌شود، فقط غیرفعال می‌شود.
+    """
+
+    name = models.CharField("نام", max_length=100, unique=True)
+    slug = models.SlugField("شناسه", max_length=100, unique=True)
+    is_active = models.BooleanField("فعال", default=True)
+    sort_order = models.PositiveIntegerField("ترتیب نمایش", default=0)
+
+    class Meta:
+        verbose_name = "نوع کسب‌وکار"
+        verbose_name_plural = "انواع کسب‌وکار"
+        ordering = ["sort_order", "id"]
+
+    def __str__(self):
+        return self.name
