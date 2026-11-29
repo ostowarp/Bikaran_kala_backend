@@ -3,7 +3,7 @@ from rest_framework.test import APIClient
 
 from apps.accounts.models import User
 from apps.sellers.models import Seller, SellerType
-from apps.stores.models import Store, StoreStatus
+from apps.stores.models import Store
 
 PASSWORD = "Str0ng-pass-123"
 
