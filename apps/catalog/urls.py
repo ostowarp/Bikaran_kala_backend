@@ -266,6 +266,11 @@ urlpatterns = [
         name="marketplace-store-list",
     ),
     path(
+        "marketplace/store-filters/",
+        marketplace_store_views.MarketplaceStoreFiltersView.as_view(),
+        name="marketplace-store-filters",
+    ),
+    path(
         "marketplace/filters/",
         marketplace_views.MarketplaceFilterOptionsView.as_view(),
         name="marketplace-filters",

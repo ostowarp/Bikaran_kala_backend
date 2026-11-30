@@ -3,7 +3,10 @@ from rest_framework.test import APIClient
 
 from apps.catalog.factories import make_product, make_variant, make_category, make_brand
 from apps.catalog.marketplace.selectors import visible_offers
-from apps.catalog.marketplace.store_views import MarketplaceStoreListView
+from apps.catalog.marketplace.store_views import (
+    MarketplaceStoreFiltersView,
+    MarketplaceStoreListView,
+)
 from apps.catalog.marketplace.views import THROTTLE_SCOPE, MarketplacePublicView
 from apps.catalog.models import Brand, CatalogProduct
 from apps.sellers.models import Seller, SellerStatus
@@ -314,3 +317,127 @@ class MarketplaceStoreListTests(MarketplaceTestBase):
             with self.subTest(field=field):
                 response = self.get(**{field: "abc"})
                 self.assertEqual(response.status_code, 400)
+
+    def get_filters(self, **params):
+        return self.api.get(reverse("marketplace-store-filters"), params)
+
+    def option_counts(self, **params):
+        response = self.get_filters(**params)
+        self.assertEqual(response.status_code, 200)
+        return {
+            row["id"]: row["store_count"]
+            for row in response.data["business_categories"]
+        }
+
+    def make_business_category(self, name, *, sort_order=0, is_active=True):
+        return BusinessCategory.objects.create(
+            name=name,
+            slug=name.lower().replace(" ", "-"),
+            sort_order=sort_order,
+            is_active=is_active,
+        )
+
+    def shop_in(self, business_category, name, *, with_offer=True):
+        store = self.other_store(name, with_offer=with_offer)
+        Store.objects.filter(pk=store.pk).update(business_category=business_category)
+        return store
+
+    def test_filters_are_public_and_return_business_category_options(self):
+        mobile = self.make_business_category("Mobile Shops")
+        self.shop_in(mobile, "Phone Shop")
+
+        response = self.get_filters()
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(set(response.data), {"business_categories"})
+        rows = response.data["business_categories"]
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(
+            dict(rows[0]),
+            {"id": mobile.pk, "name": "Mobile Shops", "store_count": 1},
+        )
+
+    def test_store_count_counts_visible_stores_per_category(self):
+        first = self.make_business_category("First Shops")
+        second = self.make_business_category("Second Shops")
+        self.shop_in(first, "First One")
+        self.shop_in(first, "First Two")
+        self.shop_in(second, "Second One")
+
+        # فروشگاه اصلی دستهٔ فعالیت ندارد و ردیفی نمی‌سازد
+        self.assertEqual(
+            self.option_counts(), {first.pk: 2, second.pk: 1}
+        )
+
+    def test_stores_without_visible_products_are_not_counted(self):
+        visible = self.make_business_category("Visible Shops")
+        hidden = self.make_business_category("Hidden Shops")
+        self.shop_in(visible, "Visible Shop")
+        self.shop_in(hidden, "No Offer Shop", with_offer=False)
+        unpriced = self.shop_in(hidden, "No Price Shop", with_offer=False)
+        self.offer(store=unpriced, price=None)
+
+        self.assertEqual(self.option_counts(), {visible.pk: 1})
+
+    def test_inactive_business_category_is_not_an_option(self):
+        inactive = self.make_business_category("Closed Shops", is_active=False)
+        shop = self.shop_in(inactive, "Closed Shop")
+
+        self.assertEqual(self.option_counts(), {})
+        self.assertIn(shop.slug, self.slugs())
+
+    def test_product_category_filter_narrows_counts(self):
+        category = make_category(name="Phones")
+        mobile = self.make_business_category("Mobile Shops")
+        home = self.make_business_category("Home Shops")
+        phone_shop = self.shop_in(mobile, "Phone Shop", with_offer=False)
+        self.shop_in(home, "Home Shop")
+        self._offer_product_for_filters(category, store=phone_shop)
+
+        self.assertEqual(self.option_counts(), {mobile.pk: 1, home.pk: 1})
+        self.assertEqual(
+            self.option_counts(category_id=category.pk), {mobile.pk: 1}
+        )
+
+    def test_brand_filter_narrows_counts(self):
+        category = make_category(name="Any Category")
+        brand = make_brand(name="Filter Brand")
+        first = self.make_business_category("First Shops")
+        second = self.make_business_category("Second Shops")
+        first_shop = self.shop_in(first, "First Shop", with_offer=False)
+        self.shop_in(second, "Second Shop")
+        self._offer_product_for_filters(category, brand=brand, store=first_shop)
+
+        self.assertEqual(self.option_counts(brand_id=brand.pk), {first.pk: 1})
+        self.assertEqual(
+            self.option_counts(category_id=category.pk, brand_id=brand.pk),
+            {first.pk: 1},
+        )
+
+    def test_options_are_ordered_by_sort_order_then_name(self):
+        zeta = self.make_business_category("Zeta Shops", sort_order=1)
+        alpha = self.make_business_category("Alpha Shops", sort_order=2)
+        beta = self.make_business_category("Beta Shops", sort_order=2)
+        self.shop_in(beta, "Beta Shop")
+        self.shop_in(alpha, "Alpha Shop")
+        self.shop_in(zeta, "Zeta Shop")
+
+        response = self.get_filters()
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            [row["id"] for row in response.data["business_categories"]],
+            [zeta.pk, alpha.pk, beta.pk],
+        )
+
+    def test_invalid_product_filter_ids_return_400_on_filters(self):
+        for field in ("category_id", "brand_id"):
+            with self.subTest(field=field):
+                response = self.get_filters(**{field: "abc"})
+                self.assertEqual(response.status_code, 400)
+
+    def test_filters_view_uses_marketplace_read_throttle_scope(self):
+        self.assertTrue(
+            issubclass(MarketplaceStoreFiltersView, MarketplacePublicView)
+        )
+        self.assertEqual(MarketplaceStoreFiltersView.throttle_scope, THROTTLE_SCOPE)

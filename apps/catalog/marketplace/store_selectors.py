@@ -80,3 +80,38 @@ def list_marketplace_stores(
             condition &= Q(name__icontains=term)
         queryset = queryset.filter(condition)
     return queryset.order_by(*STORE_SORTS[sort])
+
+def list_store_business_category_options(*, category_id=None, brand_id=None):
+    """دسته‌های فعالیت فعال که فروشگاه قابل نمایش دارند، همراه با تعداد فروشگاه.
+
+    شمارش از همان list_marketplace_stores می‌آید؛ پس category_id و brand_id
+    مثل لیست فروشگاه‌ها عمل می‌کنند.
+    """
+    stores = list_marketplace_stores(category_id=category_id, brand_id=brand_id)
+    rows = (
+        Store.objects.filter(
+            pk__in=stores.values("pk"),
+            business_category__isnull=False,
+            business_category__is_active=True,
+        )
+        .order_by()
+        .values(
+            "business_category_id",
+            "business_category__name",
+            "business_category__sort_order",
+        )
+        .annotate(store_count=Count("pk"))
+        .order_by(
+            "business_category__sort_order",
+            "business_category__name",
+            "business_category_id",
+        )
+    )
+    return [
+        {
+            "id": row["business_category_id"],
+            "name": row["business_category__name"],
+            "store_count": row["store_count"],
+        }
+        for row in rows
+    ]
