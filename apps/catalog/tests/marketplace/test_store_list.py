@@ -1,7 +1,7 @@
 from django.urls import reverse
 from rest_framework.test import APIClient
 
-from apps.catalog.factories import make_product, make_variant
+from apps.catalog.factories import make_product, make_variant, make_category, make_brand
 from apps.catalog.marketplace.selectors import visible_offers
 from apps.catalog.marketplace.store_views import MarketplaceStoreListView
 from apps.catalog.marketplace.views import THROTTLE_SCOPE, MarketplacePublicView
@@ -195,3 +195,122 @@ class MarketplaceStoreListTests(MarketplaceTestBase):
     def test_view_uses_marketplace_throttle_scope(self):
         self.assertTrue(issubclass(MarketplaceStoreListView, MarketplacePublicView))
         self.assertEqual(MarketplaceStoreListView.throttle_scope, THROTTLE_SCOPE)
+
+    def _offer_product_for_filters(self, category, *, brand=None, store=None):
+        product, variant = self.listed_product(category=category, offer=False)
+        if brand is not None:
+            product.brand = brand
+            product.save(update_fields=["brand"])
+        self.offer(variant=variant, store=store)
+        return variant
+
+    def test_product_category_filter_includes_descendants(self):
+        parent = make_category(name="Parent Category")
+        child = make_category(name="Child Category", parent=parent)
+        parent_store = self.other_store("Parent Shop", with_offer=False)
+        self.other_store("Unrelated Shop")
+
+        self._offer_product_for_filters(parent, store=parent_store)
+        self._offer_product_for_filters(child)
+
+        self.assertCountEqual(
+            self.slugs(category_id=parent.pk),
+            [parent_store.slug, self.store.slug],
+        )
+        self.assertEqual(self.slugs(category_id=child.pk), [self.store.slug])
+
+    def test_brand_filter_requires_a_visible_offer_from_the_store(self):
+        category = make_category(name="Brand Products")
+        brand = make_brand(name="Filter Brand")
+        other = self.other_store("Other Shop")
+        variant = self._offer_product_for_filters(category, brand=brand)
+        self.offer(variant=variant, store=other, price=None)
+
+        self.assertIn(other.slug, self.slugs())
+        self.assertEqual(self.slugs(brand_id=brand.pk), [self.store.slug])
+
+    def test_category_and_brand_must_match_the_same_product(self):
+        category = make_category(name="Selected Category")
+        other_category = make_category(name="Other Category")
+        brand = make_brand(name="Selected Brand")
+        matching = self.other_store("Matching Shop", with_offer=False)
+
+        self._offer_product_for_filters(category)
+        self._offer_product_for_filters(other_category, brand=brand)
+        self._offer_product_for_filters(category, brand=brand, store=matching)
+
+        self.assertEqual(
+            self.slugs(category_id=category.pk, brand_id=brand.pk),
+            [matching.slug],
+        )
+
+    def test_product_count_only_counts_matching_products(self):
+        category = make_category(name="Selected Category")
+        other_category = make_category(name="Other Category")
+        brand = make_brand(name="Selected Brand")
+        store = self.other_store("Count Shop", with_offer=False)
+
+        self._offer_product_for_filters(category, brand=brand, store=store)
+        self._offer_product_for_filters(category, store=store)
+        self._offer_product_for_filters(other_category, brand=brand, store=store)
+
+        cases = (
+            ({}, 3),
+            ({"category_id": category.pk}, 2),
+            ({"brand_id": brand.pk}, 2),
+            ({"category_id": category.pk, "brand_id": brand.pk}, 1),
+        )
+        for filters, expected_count in cases:
+            with self.subTest(filters=filters):
+                response = self.get(**filters)
+                self.assertEqual(response.status_code, 200)
+                counts = {
+                    row["slug"]: row["product_count"]
+                    for row in response.data["results"]
+                }
+                self.assertEqual(counts.get(store.slug), expected_count)
+
+    def test_most_products_uses_filtered_product_count(self):
+        category = make_category(name="Selected Category")
+        other_category = make_category(name="Other Category")
+        other = self.other_store("Fewer Matches Shop", with_offer=False)
+
+        shared_variant = self._offer_product_for_filters(category)
+        self._offer_product_for_filters(category)
+        self.offer(variant=shared_variant, store=other)
+        self._offer_product_for_filters(other_category, store=other)
+        self._offer_product_for_filters(other_category, store=other)
+
+        self.assertEqual(
+            self.slugs(category_id=category.pk, sort="most_products"),
+            [self.store.slug, other.slug],
+        )
+
+    def test_product_category_filter_combines_with_store_search(self):
+        category = make_category(name="Search Category")
+        alpha = self.other_store("Alpha Mobile", with_offer=False)
+        beta = self.other_store("Beta Mobile", with_offer=False)
+        self.other_store("Alpha Other")
+
+        variant = self._offer_product_for_filters(category, store=alpha)
+        self.offer(variant=variant, store=beta)
+
+        self.assertEqual(
+            self.slugs(category_id=category.pk, search="alpha"),
+            [alpha.slug],
+        )
+
+    def test_product_filters_without_matches_return_empty_list(self):
+        category = make_category(name="Listed Category")
+        empty_category = make_category(name="Empty Category")
+        unused_brand = make_brand(name="Unused Brand")
+        self._offer_product_for_filters(category)
+
+        self.assertEqual(self.slugs(category_id=empty_category.pk), [])
+        self.assertEqual(self.slugs(brand_id=unused_brand.pk), [])
+
+    def test_invalid_product_filter_ids_return_400(self):
+        for field in ("category_id", "brand_id"):
+            with self.subTest(field=field):
+                response = self.get(**{field: "abc"})
+                self.assertEqual(response.status_code, 400)

@@ -8,7 +8,7 @@ from .views import SEARCH_MAX, MarketplacePublicView
 
 
 class MarketplaceStoreListView(MarketplacePublicView):
-    """فهرست فروشگاه‌ها. فیلترها: ?business_category_id=، ?search=، ?sort=."""
+    """فهرست فروشگاه‌ها با فیلتر دستهٔ فعالیت، دستهٔ کالا، برند و نام."""
 
     def get(self, request):
         params = request.query_params
@@ -16,6 +16,8 @@ class MarketplaceStoreListView(MarketplacePublicView):
             params.get("business_category_id"), "business_category_id"
         )
         sort = store_selectors.parse_store_sort(params.get("sort"))
+        category_id = _parse_int(params.get("category_id"), "category_id")
+        brand_id = _parse_int(params.get("brand_id"), "brand_id")
         search = (params.get("search") or "").strip()
         if len(search) > SEARCH_MAX:
             raise CatalogValidationError(
@@ -23,6 +25,8 @@ class MarketplaceStoreListView(MarketplacePublicView):
             )
         queryset = store_selectors.list_marketplace_stores(
             business_category_id=business_category_id,
+            category_id=category_id,
+            brand_id=brand_id,
             search=search or None,
             sort=sort,
         )

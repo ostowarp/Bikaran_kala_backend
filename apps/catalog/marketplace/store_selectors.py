@@ -6,7 +6,11 @@ from apps.catalog.exceptions import CatalogValidationError
 from apps.sellers.models import SellerStatus
 from apps.stores.models import Store, StoreStatus
 
-from .selectors import list_marketplace_products, visible_offers
+from .selectors import (
+    category_with_descendant_ids,
+    list_marketplace_products,
+    visible_offers,
+)
 
 DEFAULT_STORE_SORT = "newest"
 STORE_SORTS = {
@@ -28,14 +32,25 @@ def parse_store_sort(value):
 
 
 def list_marketplace_stores(
-    *, business_category_id=None, search=None, sort=DEFAULT_STORE_SORT
+    *,
+    business_category_id=None,
+    category_id=None,
+    brand_id=None,
+    search=None,
+    sort=DEFAULT_STORE_SORT,
 ):
     """فروشگاه‌های فعالی که حداقل یک کالا در صفحهٔ بازارگاه دارند.
 
     product_count: تعداد کالاهای متفاوتی از این فروشگاه که همین الان
     در list_marketplace_products دیده می‌شوند.
     """
-    listed_products = list_marketplace_products().values("pk")
+    category_ids = None
+    if category_id is not None:
+        category_ids = category_with_descendant_ids(category_id)
+
+    listed_products = list_marketplace_products(
+        category_ids=category_ids, brand_id=brand_id
+    ).values("pk")
     product_totals = (
         visible_offers()
         .filter(store_id=OuterRef("pk"), variant__product_id__in=listed_products)
