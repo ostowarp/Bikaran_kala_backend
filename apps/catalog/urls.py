@@ -21,6 +21,7 @@ from .store_products import price_views as store_price_views
 from .store_products import category_views as store_category_views
 from .marketplace import views as marketplace_views
 from .marketplace import store_views as marketplace_store_views
+from .marketplace import search_views as marketplace_search_views
 urlpatterns = [
     path("admin/catalog/units/", admin_views.UnitListCreateView.as_view(), name="catalog-unit-list"),
     path("admin/catalog/units/<int:unit_id>/", admin_views.UnitDetailView.as_view(), name="catalog-unit-detail"),
@@ -269,6 +270,11 @@ urlpatterns = [
         "marketplace/store-filters/",
         marketplace_store_views.MarketplaceStoreFiltersView.as_view(),
         name="marketplace-store-filters",
+    ),
+    path(
+        "marketplace/search/",
+        marketplace_search_views.MarketplaceSearchView.as_view(),
+        name="marketplace-search",
     ),
     path(
         "marketplace/filters/",
