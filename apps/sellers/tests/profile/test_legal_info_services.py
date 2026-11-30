@@ -13,7 +13,7 @@ from apps.sellers.exceptions import (
     ReasonRequiredError,
 )
 from apps.sellers.models import SellerStatus, SellerType
-from apps.sellers.services import (
+from apps.sellers.profile.services import (
     change_seller_status,
     register_seller,
     submit_seller_for_review,

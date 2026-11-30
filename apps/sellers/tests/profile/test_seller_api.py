@@ -2,7 +2,7 @@ from django.test import TestCase
 from rest_framework.test import APIClient
 
 from apps.accounts.models import User
-from apps.sellers import services
+from apps.sellers.platform_admin import services
 from apps.sellers.exceptions import InvalidSellerTransitionError, ReasonRequiredError
 from apps.sellers.models import Seller, SellerStatus, SellerType
 

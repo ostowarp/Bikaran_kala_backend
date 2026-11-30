@@ -19,7 +19,7 @@ from apps.sellers.models import (
     SellerDocumentType,
     SellerType,
 )
-from apps.sellers.services import register_seller
+from apps.sellers.profile.services import register_seller
 
 APPROVED = SellerDocumentStatus.APPROVED
 REJECTED = SellerDocumentStatus.REJECTED

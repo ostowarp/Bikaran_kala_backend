@@ -8,7 +8,7 @@ from apps.access.registry.types import PLATFORM
 from apps.core.models import AuditLog
 
 from apps.sellers.models import SellerStatus, SellerType
-from apps.sellers.services import (
+from apps.sellers.profile.services import (
     register_seller,
     submit_seller_for_review,
     upsert_seller_legal_info,

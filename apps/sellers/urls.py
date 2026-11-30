@@ -1,11 +1,11 @@
 from django.urls import path
 
-from .admin_views import (
+from .platform_admin.views import (
     AdminSellerDetailView,
     AdminSellerListView,
     AdminSellerStatusView,
 )
-from .views import (
+from .profile.views import (
     SellerLegalInfoView,
     SellerMeView,
     SellerRegisterView,

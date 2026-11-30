@@ -7,7 +7,7 @@ from apps.access.models import Permission, Role
 from apps.access.registry.types import PLATFORM
 
 from apps.sellers.models import SellerStatus, SellerType
-from apps.sellers.services import (
+from apps.sellers.profile.services import (
     register_seller,
     upsert_seller_legal_info,
 )

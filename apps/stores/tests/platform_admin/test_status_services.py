@@ -3,7 +3,8 @@ from django.test import TestCase
 from apps.access.factories import make_user
 from apps.core.models import AuditLog
 from apps.sellers.models import SellerStatus, SellerType
-from apps.sellers.services import change_seller_status, register_seller
+from apps.sellers.platform_admin.services import change_seller_status
+from apps.sellers.profile.services import register_seller
 
 from apps.stores.exceptions import (
     InvalidStoreTransitionError,

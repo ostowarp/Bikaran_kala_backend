@@ -9,8 +9,8 @@ from apps.access.checks import has_platform_permission
 from apps.access.permissions import require_platform_permission
 
 from . import selectors, services
-from .exceptions import InvalidSellerTransitionError, ReasonRequiredError
-from .models import Seller, SellerStatus
+from apps.sellers.exceptions import InvalidSellerTransitionError, ReasonRequiredError
+from apps.sellers.models import Seller, SellerStatus
 from .serializers import (
     AdminSellerDetailSerializer,
     AdminSellerListSerializer,
