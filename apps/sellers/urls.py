@@ -5,6 +5,11 @@ from .platform_admin.views import (
     AdminSellerListView,
     AdminSellerStatusView,
 )
+from .documents.views import (
+    SellerDocumentDetailView,
+    SellerDocumentFileView,
+    SellerDocumentListCreateView,
+)
 from .profile.views import (
     SellerLegalInfoView,
     SellerMeView,
@@ -24,6 +29,21 @@ urlpatterns = [
         "sellers/me/submit/",
         SellerSubmitReviewView.as_view(),
         name="seller-submit-review",
+    ),
+    path(
+        "sellers/me/documents/",
+        SellerDocumentListCreateView.as_view(),
+        name="seller-document-list",
+    ),
+    path(
+        "sellers/me/documents/<int:document_id>/",
+        SellerDocumentDetailView.as_view(),
+        name="seller-document-detail",
+    ),
+    path(
+        "sellers/me/documents/<int:document_id>/file/",
+        SellerDocumentFileView.as_view(),
+        name="seller-document-file",
     ),
     path("admin/sellers/", AdminSellerListView.as_view(), name="admin-seller-list"),
     path(
