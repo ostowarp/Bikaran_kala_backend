@@ -5,6 +5,12 @@ from .platform_admin.views import (
     AdminSellerListView,
     AdminSellerStatusView,
 )
+from .documents.admin_views import (
+    AdminSellerDocumentDetailView,
+    AdminSellerDocumentFileView,
+    AdminSellerDocumentListView,
+    AdminSellerDocumentReviewView,
+)
 from .documents.views import (
     SellerDocumentDetailView,
     SellerDocumentFileView,
@@ -55,5 +61,25 @@ urlpatterns = [
         "admin/sellers/<int:seller_id>/status/",
         AdminSellerStatusView.as_view(),
         name="admin-seller-status",
+    ),
+    path(
+        "admin/sellers/<int:seller_id>/documents/",
+        AdminSellerDocumentListView.as_view(),
+        name="admin-seller-document-list",
+    ),
+    path(
+        "admin/sellers/<int:seller_id>/documents/<int:document_id>/",
+        AdminSellerDocumentDetailView.as_view(),
+        name="admin-seller-document-detail",
+    ),
+    path(
+        "admin/sellers/<int:seller_id>/documents/<int:document_id>/file/",
+        AdminSellerDocumentFileView.as_view(),
+        name="admin-seller-document-file",
+    ),
+    path(
+        "admin/sellers/<int:seller_id>/documents/<int:document_id>/review/",
+        AdminSellerDocumentReviewView.as_view(),
+        name="admin-seller-document-review",
     ),
 ]
