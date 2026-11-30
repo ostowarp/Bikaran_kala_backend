@@ -35,6 +35,7 @@ class PublicVariantSerializer(serializers.Serializer):
 class MarketplaceProductCardSerializer(serializers.Serializer):
     id = serializers.IntegerField(read_only=True)
     name = serializers.CharField(read_only=True)
+    english_name = serializers.CharField(read_only=True)
     brand = PublicBrandSerializer(read_only=True, allow_null=True)
     category = PublicNameSerializer(read_only=True, allow_null=True)
     main_image = serializers.SerializerMethodField()

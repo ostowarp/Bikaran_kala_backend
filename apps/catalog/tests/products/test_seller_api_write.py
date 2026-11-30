@@ -15,7 +15,8 @@ from apps.catalog.models import CatalogProduct, ProductVariant
 Status = CatalogProduct.Status
 
 DETAIL_FIELDS = {
-    "id", "name", "brand", "brand_name", "category", "category_name",
+    "id", "name", "english_name", "brand", "brand_name",
+    "category", "category_name",
     "unit", "unit_name", "description", "is_active", "status",
     "created_at", "updated_at", "is_mine", "can_edit",
     "variants", "spec_values", "barcodes", "images",

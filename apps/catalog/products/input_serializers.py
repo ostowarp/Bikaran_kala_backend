@@ -24,6 +24,9 @@ def _relation(model, **kwargs):
 
 class ProductCreateSerializer(StrictSerializer):
     name = serializers.CharField(max_length=255)
+    english_name = serializers.CharField(
+        max_length=255, required=False, allow_blank=True, default=""
+    )
     brand = _relation(Brand, required=False, default=None)
     category = _relation(Category, required=False, default=None)
     unit = _relation(Unit, required=False, default=None)
@@ -39,6 +42,9 @@ class ProductCreateSerializer(StrictSerializer):
 
 class ProductUpdateSerializer(StrictSerializer):
     name = serializers.CharField(max_length=255, required=False)
+    english_name = serializers.CharField(
+        max_length=255, required=False, allow_blank=True
+    )
     brand = _relation(Brand, required=False)
     category = _relation(Category, required=False)
     unit = _relation(Unit, required=False)

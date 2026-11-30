@@ -27,7 +27,8 @@ Status = CatalogProduct.Status
 CODE = "12345678"
 
 LIST_FIELDS = {
-    "id", "name", "brand", "brand_name", "category", "category_name",
+    "id", "name", "english_name", "brand", "brand_name",
+    "category", "category_name",
     "unit", "unit_name", "description", "is_active", "status",
     "created_at", "updated_at", "is_mine", "can_edit",
 }

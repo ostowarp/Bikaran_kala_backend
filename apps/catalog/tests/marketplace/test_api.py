@@ -16,6 +16,7 @@ from .base import MISSING_ID, MarketplaceTestBase, Status, make_active_store
 CARD_FIELDS = {
     "id",
     "name",
+    "english_name",
     "brand",
     "category",
     "main_image",
