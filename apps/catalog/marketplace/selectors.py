@@ -28,6 +28,7 @@ from apps.catalog.models import (
     StoreProduct,
     VariantOptionValue,
 )
+from apps.discounts.price_queries import apply_percent, best_ends_at, best_percent
 from apps.pricing.models import ExchangeRate, StorePricingSettings
 from apps.sellers.models import SellerStatus
 from apps.stores.models import StoreStatus
@@ -160,6 +161,10 @@ def list_product_offers(product):
                 to_attr="sale_prices",
             )
         )
+        .annotate(
+            discount_percent=best_percent(OuterRef("store_id"), OuterRef("pk")),
+            discount_ends_at=best_ends_at(OuterRef("store_id"), OuterRef("pk")),
+        )
         .order_by("variant_id", "id")
     )
 
@@ -184,7 +189,7 @@ def get_marketplace_detail(product_id):
     units = rounding_units(offer.store_id for offer in offers)
     by_variant = {}
     store_ids = set()
-    prices = []
+    best = None
 
     for offer in offers:
         value = sale_price_rial(offer, units)
@@ -194,8 +199,12 @@ def get_marketplace_detail(product_id):
             variant = offer.variant
             variant.public_offers = []
             by_variant[variant.pk] = variant
-        offer.price_rial = format_rial(value)
-        prices.append(value)
+        percent = offer.discount_percent or 0
+        final = apply_percent(value, percent)
+        offer.price_rial = format_rial(final)
+        offer.price_before_discount_rial = format_rial(value) if percent else None
+        if best is None or final < best[0]:
+            best = (final, value, percent, offer.discount_ends_at)
         by_variant[offer.variant_id].public_offers.append(offer)
         store_ids.add(offer.store_id)
 
@@ -204,7 +213,10 @@ def get_marketplace_detail(product_id):
 
     product.public_variants = list(by_variant.values())
     product.store_count = len(store_ids)
-    product.min_price = min(prices)
+    product.min_price = best[0]
+    product.price_before_discount = best[1] if best[2] else None
+    product.discount_percent = best[2] or None
+    product.discount_ends_at = best[3] if best[2] else None
     product.public_images = [
         image for image in product.public_images
         if image.variant_id is None or image.variant_id in by_variant
