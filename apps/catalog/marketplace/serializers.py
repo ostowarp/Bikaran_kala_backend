@@ -22,6 +22,9 @@ class PublicBrandSerializer(PublicNameSerializer):
 class PublicOfferSerializer(serializers.Serializer):
     store = PublicNameSerializer(read_only=True)
     price_rial = serializers.CharField(read_only=True)
+    price_before_discount_rial = serializers.CharField(read_only=True, allow_null=True)
+    discount_percent = serializers.IntegerField(read_only=True, allow_null=True)
+    discount_ends_at = serializers.DateTimeField(read_only=True, allow_null=True)
 
 
 class PublicVariantSerializer(serializers.Serializer):
@@ -41,6 +44,9 @@ class MarketplaceProductCardSerializer(serializers.Serializer):
     main_image = serializers.SerializerMethodField()
     store_count = serializers.IntegerField(read_only=True)
     min_price_rial = serializers.SerializerMethodField()
+    price_before_discount_rial = serializers.SerializerMethodField()
+    discount_percent = serializers.SerializerMethodField()
+    discount_ends_at = serializers.DateTimeField(read_only=True, allow_null=True)
 
     def get_main_image(self, obj):
         for photo in obj.public_images:
@@ -51,6 +57,15 @@ class MarketplaceProductCardSerializer(serializers.Serializer):
     def get_min_price_rial(self, obj):
         value = getattr(obj, "min_price", None)
         return None if value is None else format_rial(value)
+
+    def get_price_before_discount_rial(self, obj):
+        value = getattr(obj, "price_before_discount", None)
+        if value is None or not getattr(obj, "discount_percent", None):
+            return None
+        return format_rial(value)
+
+    def get_discount_percent(self, obj):
+        return getattr(obj, "discount_percent", None) or None
 
 
 class MarketplaceProductDetailSerializer(MarketplaceProductCardSerializer):

@@ -22,6 +22,9 @@ CARD_FIELDS = {
     "main_image",
     "store_count",
     "min_price_rial",
+    "price_before_discount_rial",
+    "discount_percent",
+    "discount_ends_at",
 }
 
 
@@ -97,6 +100,9 @@ class MarketplaceApiTests(MarketplaceTestBase):
                     "slug": self.store.slug,
                 },
                 "price_rial": "135790",
+                "price_before_discount_rial": None,
+                "discount_percent": None,
+                "discount_ends_at": None,
             }],
         )
 
@@ -161,7 +167,16 @@ class MarketplaceApiTests(MarketplaceTestBase):
         StorePricingSettings.objects.create(store=self.store, rounding_unit=100)
         self.offer(price="10", currency=currency)
         offer = self.api.get(self.detail_url()).data["variants"][0]["offers"][0]
-        self.assertEqual(set(offer), {"store", "price_rial"})
+        self.assertEqual(
+            set(offer),
+            {
+                "store",
+                "price_rial",
+                "price_before_discount_rial",
+                "discount_percent",
+                "discount_ends_at",
+            },
+        )
         self.assertEqual(offer["price_rial"], "1234500")
 
     def test_latest_rate_below_unit_hides_product_before_pagination(self):
