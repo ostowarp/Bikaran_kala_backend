@@ -5,7 +5,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from . import selectors, services
-from .exceptions import (
+from apps.sellers.exceptions import (
     InvalidSellerTransitionError,
     LegalInfoIncompleteError,
     LegalInfoLockedError,

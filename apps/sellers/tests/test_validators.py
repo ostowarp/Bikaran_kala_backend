@@ -2,8 +2,8 @@ from django.test import SimpleTestCase, TestCase
 
 from apps.access.factories import make_user
 
-from .models import Seller, SellerLegalInfo, SellerType
-from .validators import (
+from apps.sellers.models import Seller, SellerLegalInfo, SellerType
+from apps.sellers.validators import (
     is_valid_national_code,
     is_valid_sheba,
     normalize_digits,
