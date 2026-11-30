@@ -19,6 +19,9 @@ class Store(models.Model):
     slug = models.SlugField("شناسه آدرس (Slug)", max_length=150, unique=True, allow_unicode=True)
     phone_number = models.CharField("شماره تماس فروشگاه", max_length=11)
     address = models.TextField("آدرس فروشگاه", blank=True)
+    province = models.CharField("استان", max_length=100, blank=True)
+    city = models.CharField("شهر", max_length=100, blank=True)
+    postal_code = models.CharField("کد پستی", max_length=10, blank=True)
     logo = models.ImageField(
         "لوگوی فروشگاه",
         upload_to="stores/logos/",

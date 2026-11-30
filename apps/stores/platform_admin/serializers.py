@@ -32,6 +32,9 @@ class AdminStoreDetailSerializer(AdminStoreListSerializer):
     class Meta(AdminStoreListSerializer.Meta):
         fields = AdminStoreListSerializer.Meta.fields + [
             "address",
+            "province",
+            "city",
+            "postal_code",
             "owner_id",
             "owner_name",
             "updated_at",
