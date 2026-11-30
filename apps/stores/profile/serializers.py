@@ -5,6 +5,7 @@ from apps.accounts.identifiers import normalize_phone_number, phone_number_valid
 from apps.catalog.products.input_serializers import StrictSerializer
 
 from apps.stores.models import BusinessCategory, Store
+from .address_rules import AddressValidationMixin
 from django.utils.text import slugify
 
 
@@ -30,6 +31,9 @@ class StoreSerializer(serializers.ModelSerializer):
             "slug",
             "phone_number",
             "address",
+            "province",
+            "city",
+            "postal_code",
             "logo",
             "description",
             "business_category",
@@ -40,11 +44,14 @@ class StoreSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "slug", "status", "created_at", "updated_at"]
 
 
-class StoreCreateSerializer(serializers.Serializer):
+class StoreCreateSerializer(AddressValidationMixin, serializers.Serializer):
     name = serializers.CharField(max_length=150)
     slug = serializers.CharField(max_length=150, required=False, allow_blank=True)
     phone_number = serializers.CharField(max_length=20)
     address = serializers.CharField(required=False, allow_blank=True)
+    province = serializers.CharField(max_length=100, required=False, allow_blank=True)
+    city = serializers.CharField(max_length=100, required=False, allow_blank=True)
+    postal_code = serializers.CharField(max_length=20, required=False, allow_blank=True)
 
     def validate_phone_number(self, value):
         phone = normalize_phone_number(value)
@@ -68,10 +75,13 @@ class StoreCreateSerializer(serializers.Serializer):
 
 
 
-class StoreUpdateSerializer(StrictSerializer):
+class StoreUpdateSerializer(AddressValidationMixin, StrictSerializer):
     name = serializers.CharField(max_length=150, required=False)
     phone_number = serializers.CharField(max_length=20, required=False)
     address = serializers.CharField(required=False, allow_blank=True)
+    province = serializers.CharField(max_length=100, required=False, allow_blank=True)
+    city = serializers.CharField(max_length=100, required=False, allow_blank=True)
+    postal_code = serializers.CharField(max_length=20, required=False, allow_blank=True)
     description = serializers.CharField(
         max_length=1000, required=False, allow_blank=True
     )

@@ -21,7 +21,17 @@ def generate_unique_slug(name):
 
 
 @transaction.atomic
-def create_store(*, user, name, phone_number, slug=None, address=""):
+def create_store(
+    *,
+    user,
+    name,
+    phone_number,
+    slug=None,
+    address="",
+    province="",
+    city="",
+    postal_code="",
+):
     """ساخت فروشگاه جدید برای کاربر جاری."""
     if not hasattr(user, "seller"):
         raise SellerRequiredError()
@@ -39,6 +49,9 @@ def create_store(*, user, name, phone_number, slug=None, address=""):
         slug=slug,
         phone_number=phone_number,
         address=address,
+        province=province,
+        city=city,
+        postal_code=postal_code,
         status=StoreStatus.PENDING,
     )
     log_event(
@@ -55,6 +68,9 @@ PROFILE_FIELDS = (
     "name",
     "phone_number",
     "address",
+    "province",
+    "city",
+    "postal_code",
     "description",
     "business_category",
 )
