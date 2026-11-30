@@ -122,7 +122,12 @@ def list_marketplace_products(*, category_ids=None, brand_id=None, search=None):
     if terms:
         condition = Q()
         for term in terms:
-            condition &= Q(name__icontains=term)
+            condition &= (
+                Q(name__icontains=term)
+                | Q(description__icontains=term)
+                | Q(brand__name__icontains=term)
+                | Q(category__name__icontains=term)
+            )
         queryset = queryset.filter(condition)
     return queryset
 
