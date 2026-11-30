@@ -7,15 +7,15 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
-from apps.core.audit import log_event
 
-from .document_files import clean_document_file
-from .models import (
+from apps.core.audit import log_event
+from apps.sellers.models import (
     Seller,
     SellerDocument,
     SellerDocumentStatus,
     SellerDocumentType,
 )
+from .files import clean_document_file
 
 MAX_DOCUMENTS_PER_SELLER = 10
 REVIEW_STATUSES = (SellerDocumentStatus.APPROVED, SellerDocumentStatus.REJECTED)

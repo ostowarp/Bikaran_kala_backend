@@ -11,15 +11,15 @@ from apps.catalog.exceptions import CatalogValidationError
 from apps.core.models import AuditLog
 from apps.stores.tests.base import PrivateMediaTestCase
 
-from . import document_services as docs
-from .document_files import DOCUMENT_MAX_BYTES, clean_document_file
-from .models import (
+from apps.sellers.documents import services as docs
+from apps.sellers.documents.files import DOCUMENT_MAX_BYTES, clean_document_file
+from apps.sellers.models import (
     SellerDocument,
     SellerDocumentStatus,
     SellerDocumentType,
     SellerType,
 )
-from .services import register_seller
+from apps.sellers.services import register_seller
 
 APPROVED = SellerDocumentStatus.APPROVED
 REJECTED = SellerDocumentStatus.REJECTED
