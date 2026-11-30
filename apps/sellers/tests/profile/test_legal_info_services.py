@@ -5,15 +5,15 @@ from django.test import TestCase
 from apps.access.factories import make_user
 from apps.core.models import AuditLog
 
-from .exceptions import (
+from apps.sellers.exceptions import (
     InvalidSellerTransitionError,
     LegalInfoIncompleteError,
     LegalInfoLockedError,
     LegalInfoValidationError,
     ReasonRequiredError,
 )
-from .models import SellerStatus, SellerType
-from .services import (
+from apps.sellers.models import SellerStatus, SellerType
+from apps.sellers.services import (
     change_seller_status,
     register_seller,
     submit_seller_for_review,

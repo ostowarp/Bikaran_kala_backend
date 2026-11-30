@@ -7,8 +7,8 @@ from apps.access.models import Permission, Role
 from apps.access.registry.types import PLATFORM
 from apps.core.models import AuditLog
 
-from .models import SellerStatus, SellerType
-from .services import (
+from apps.sellers.models import SellerStatus, SellerType
+from apps.sellers.services import (
     register_seller,
     submit_seller_for_review,
     upsert_seller_legal_info,
@@ -68,79 +68,6 @@ def make_seller(seller_type=SellerType.PERSONAL, *, with_legal_info=False):
             **extra,
         )
     return user, seller
-
-
-class SellerLegalInfoApiTests(TestCase):
-    def test_anonymous_gets_401(self):
-        self.assertEqual(client_for().get("/api/v1/sellers/me/legal-info/").status_code, 401)
-        self.assertEqual(client_for().post("/api/v1/sellers/me/submit/").status_code, 401)
-
-    def test_non_seller_gets_404(self):
-        user = make_user()
-        self.assertEqual(
-            client_for(user).get("/api/v1/sellers/me/legal-info/").status_code, 404
-        )
-        self.assertEqual(
-            client_for(user).post("/api/v1/sellers/me/submit/").status_code, 404
-        )
-
-    def test_put_and_get_personal_legal_info(self):
-        user, _ = make_seller()
-        api = client_for(user)
-
-        self.assertEqual(api.get("/api/v1/sellers/me/legal-info/").status_code, 404)
-        self.assertFalse(api.get("/api/v1/sellers/me/").data["has_legal_info"])
-
-        res = api.put(
-            "/api/v1/sellers/me/legal-info/",
-            {
-                "national_id": VALID_NATIONAL_ID,
-                "sheba": VALID_SHEBA,
-                "account_holder_name": "علی رضایی",
-            },
-            format="json",
-        )
-        self.assertEqual(res.status_code, 200)
-        self.assertEqual(res.data["sheba"], VALID_SHEBA)
-        self.assertTrue(api.get("/api/v1/sellers/me/").data["has_legal_info"])
-        self.assertEqual(api.get("/api/v1/sellers/me/legal-info/").status_code, 200)
-
-    def test_put_business_missing_company_returns_400(self):
-        user, _ = make_seller(SellerType.BUSINESS)
-        res = client_for(user).put(
-            "/api/v1/sellers/me/legal-info/",
-            {
-                "national_id": VALID_NATIONAL_ID,
-                "sheba": VALID_SHEBA,
-                "account_holder_name": "شرکت تست",
-            },
-            format="json",
-        )
-        self.assertEqual(res.status_code, 400)
-
-    def test_submit_without_legal_info_returns_400(self):
-        user, _ = make_seller()
-        res = client_for(user).post("/api/v1/sellers/me/submit/")
-        self.assertEqual(res.status_code, 400)
-
-    def test_submit_succeeds_and_locks_legal_info(self):
-        user, _ = make_seller(with_legal_info=True)
-        api = client_for(user)
-
-        res = api.post("/api/v1/sellers/me/submit/")
-        self.assertEqual(res.status_code, 200)
-        self.assertEqual(res.data["status"], SellerStatus.PENDING_REVIEW)
-
-        locked = api.put(
-            "/api/v1/sellers/me/legal-info/",
-            {
-                "national_id": VALID_NATIONAL_ID,
-                "sheba": VALID_SHEBA,
-                "account_holder_name": "تغییر",
-            },
-            format="json",
-        )
-        self.assertEqual(locked.status_code, 400)
 
 
 class AdminSellerApiTests(TestCase):
