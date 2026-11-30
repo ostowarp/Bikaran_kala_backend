@@ -1,0 +1,67 @@
+from django.db.models import Count, IntegerField, OuterRef, Q, Subquery
+from django.db.models.functions import Coalesce
+
+from apps.catalog.common.text import split_search_terms
+from apps.catalog.exceptions import CatalogValidationError
+from apps.sellers.models import SellerStatus
+from apps.stores.models import Store, StoreStatus
+
+from .selectors import list_marketplace_products, visible_offers
+
+DEFAULT_STORE_SORT = "newest"
+STORE_SORTS = {
+    "newest": ("-created_at", "-id"),
+    "most_products": ("-product_count", "-created_at", "-id"),
+    "name": ("name", "id"),
+}
+
+
+def parse_store_sort(value):
+    """sort نامعتبر ⇒ ۴۰۰. خالی ⇒ newest."""
+    if value is None or value == "":
+        return DEFAULT_STORE_SORT
+    if value not in STORE_SORTS:
+        raise CatalogValidationError(
+            "مقدار «sort» باید یکی از newest، most_products یا name باشد."
+        )
+    return value
+
+
+def list_marketplace_stores(
+    *, business_category_id=None, search=None, sort=DEFAULT_STORE_SORT
+):
+    """فروشگاه‌های فعالی که حداقل یک کالا در صفحهٔ بازارگاه دارند.
+
+    product_count: تعداد کالاهای متفاوتی از این فروشگاه که همین الان
+    در list_marketplace_products دیده می‌شوند.
+    """
+    listed_products = list_marketplace_products().values("pk")
+    product_totals = (
+        visible_offers()
+        .filter(store_id=OuterRef("pk"), variant__product_id__in=listed_products)
+        .order_by()
+        .values("store_id")
+        .annotate(total=Count("variant__product_id", distinct=True))
+        .values("total")
+    )
+    queryset = (
+        Store.objects.filter(
+            status=StoreStatus.ACTIVE, seller__status=SellerStatus.ACTIVE
+        )
+        .annotate(
+            product_count=Coalesce(
+                Subquery(product_totals, output_field=IntegerField()), 0
+            )
+        )
+        .filter(product_count__gt=0)
+        .select_related("business_category")
+    )
+    if business_category_id is not None:
+        queryset = queryset.filter(business_category_id=business_category_id)
+    terms = split_search_terms(search)
+    if terms:
+        condition = Q()
+        for term in terms:
+            condition &= Q(name__icontains=term)
+        queryset = queryset.filter(condition)
+    return queryset.order_by(*STORE_SORTS[sort])
