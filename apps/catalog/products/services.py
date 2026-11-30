@@ -22,7 +22,15 @@ NAME_MAX = 255
 DESCRIPTION_MAX = 5000
 
 PRODUCT_IMMUTABLE = {"status", "created_by", "created_by_store"}
-ADMIN_EDITABLE = {"name", "brand", "category", "unit", "description", "is_active"}
+ADMIN_EDITABLE = {
+    "name",
+    "english_name",
+    "brand",
+    "category",
+    "unit",
+    "description",
+    "is_active",
+}
 # فروشنده نمی‌تواند کالای سراسری را غیرفعال کند
 STORE_EDITABLE = ADMIN_EDITABLE - {"is_active"}
 
@@ -32,6 +40,12 @@ def _clean_text_fields(values):
     if "name" in cleaned:
         cleaned["name"] = _require_text(
             normalize_persian_text(cleaned["name"]), "نام کالا", NAME_MAX
+        )
+    if "english_name" in cleaned:
+        cleaned["english_name"] = _optional_text(
+            normalize_persian_text(cleaned["english_name"]),
+            "نام انگلیسی کالا",
+            NAME_MAX,
         )
     if "description" in cleaned:
         cleaned["description"] = _optional_text(
@@ -112,10 +126,20 @@ def _check_store_can_edit(store, product):
 
 @transaction.atomic
 def create_product(
-    *, actor, store, name, brand=None, category=None, unit=None, description=""
+    *,
+    actor,
+    store,
+    name,
+    english_name="",
+    brand=None,
+    category=None,
+    unit=None,
+    description="",
 ):
     """کالای جدید همیشه پیش‌نویس است. store خالی یعنی ادمین ساخته است."""
-    values = _clean_text_fields({"name": name, "description": description})
+    values = _clean_text_fields(
+        {"name": name, "english_name": english_name, "description": description}
+    )
     _check_brand(brand)
     _check_category(category)
     _check_unit(unit)
@@ -123,6 +147,7 @@ def create_product(
         unit = _default_unit(category)
     product = CatalogProduct.objects.create(
         name=values["name"],
+        english_name=values["english_name"],
         description=values["description"],
         brand=brand,
         category=category,

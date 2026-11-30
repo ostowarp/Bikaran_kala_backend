@@ -25,7 +25,7 @@ def _name_match_rank(terms):
     """۰ اگر همهٔ کلمه‌ها در نام کالا باشند، وگرنه ۱ (برای ترتیب)."""
     condition = Q()
     for term in terms:
-        condition &= Q(name__icontains=term)
+        condition &= Q(name__icontains=term) | Q(english_name__icontains=term)
     return Case(
         When(condition, then=Value(0)),
         default=Value(1),

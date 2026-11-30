@@ -89,7 +89,7 @@ class ProductSerializer(serializers.ModelSerializer):
     class Meta:
         model = CatalogProduct
         fields = [
-            "id", "name", "brand", "brand_name", "category", "category_name",
+            "id", "name", "english_name", "brand", "brand_name", "category", "category_name",
             "unit", "unit_name", "description", "is_active", "status",
             "created_by_store_id", "created_at", "updated_at",
         ]

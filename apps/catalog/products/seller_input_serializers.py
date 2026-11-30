@@ -12,6 +12,9 @@ class SellerProductCreateSerializer(StrictSerializer):
     """
 
     name = serializers.CharField(max_length=255)
+    english_name = serializers.CharField(
+        max_length=255, required=False, allow_blank=True, default=""
+    )
     brand = _relation(Brand, required=False, default=None)
     category = _relation(Category, required=False, default=None)
     unit = _relation(Unit, required=False, default=None)
@@ -24,6 +27,9 @@ class SellerProductUpdateSerializer(StrictSerializer):
     """ویرایش کالا توسط فروشنده (با partial=True). status و is_active ندارد."""
 
     name = serializers.CharField(max_length=255, required=False)
+    english_name = serializers.CharField(
+        max_length=255, required=False, allow_blank=True
+    )
     brand = _relation(Brand, required=False)
     category = _relation(Category, required=False)
     unit = _relation(Unit, required=False)

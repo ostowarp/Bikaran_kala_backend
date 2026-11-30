@@ -306,6 +306,7 @@ class CatalogProduct(models.Model):
         REJECTED = "rejected", "رد شده"
 
     name = models.CharField("نام کالا", max_length=255)
+    english_name = models.CharField("نام انگلیسی", max_length=255, blank=True)
     brand = models.ForeignKey(
         Brand,
         verbose_name="برند",
