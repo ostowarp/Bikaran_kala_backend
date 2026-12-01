@@ -137,3 +137,42 @@ class SellerDocument(models.Model):
 
     def __str__(self):
         return f"document #{self.pk} of seller #{self.seller_id}"
+
+
+class SellerBankAccount(models.Model):
+    """یک حساب بانکی فروشنده برای واریز پول (تسویه).
+
+    مثل کارت‌های بانکی داخل کیف پول: فروشنده چند حساب دارد و یکی از آن‌ها
+    «پیش‌فرض» است.
+    """
+
+    seller = models.ForeignKey(
+        Seller,
+        on_delete=models.CASCADE,
+        related_name="bank_accounts",
+        verbose_name="فروشنده",
+    )
+    holder_name = models.CharField("نام صاحب حساب", max_length=150)
+    sheba = models.CharField("شماره شبا", max_length=26)
+    is_default = models.BooleanField("حساب پیش‌فرض", default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "حساب بانکی فروشنده"
+        verbose_name_plural = "حساب‌های بانکی فروشندگان"
+        ordering = ("id",)
+        constraints = [
+            models.UniqueConstraint(
+                fields=["seller", "sheba"],
+                name="uniq_bank_account_seller_sheba",
+            ),
+            models.UniqueConstraint(
+                fields=["seller"],
+                condition=models.Q(is_default=True),
+                name="uniq_default_bank_account_per_seller",
+            ),
+        ]
+
+    def __str__(self):
+        return f"bank account #{self.pk} of seller #{self.seller_id}"
