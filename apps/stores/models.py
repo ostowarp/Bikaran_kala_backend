@@ -84,3 +84,27 @@ class BusinessCategory(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class StorePrintSettings(models.Model):
+    """تنظیمات چاپ فاکتور و رسید یک فروشگاه (در قالب JSON).
+
+    تا اولین ذخیره، ردیفی ساخته نمی‌شود و مقدارهای پیش‌فرض برگردانده می‌شود.
+    """
+
+    store = models.OneToOneField(
+        Store,
+        on_delete=models.CASCADE,
+        related_name="print_settings",
+        verbose_name="فروشگاه",
+    )
+    config = models.JSONField("تنظیمات چاپ", default=dict)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "تنظیمات چاپ فروشگاه"
+        verbose_name_plural = "تنظیمات چاپ فروشگاه‌ها"
+
+    def __str__(self):
+        return f"تنظیمات چاپ فروشگاه {self.store_id}"
