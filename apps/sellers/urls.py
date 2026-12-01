@@ -16,6 +16,12 @@ from .documents.views import (
     SellerDocumentFileView,
     SellerDocumentListCreateView,
 )
+from .bank_accounts.admin_views import AdminSellerBankAccountListView
+from .bank_accounts.views import (
+    SellerBankAccountDefaultView,
+    SellerBankAccountDetailView,
+    SellerBankAccountListCreateView,
+)
 from .profile.views import (
     SellerLegalInfoView,
     SellerMeView,
@@ -81,5 +87,25 @@ urlpatterns = [
         "admin/sellers/<int:seller_id>/documents/<int:document_id>/review/",
         AdminSellerDocumentReviewView.as_view(),
         name="admin-seller-document-review",
+    ),
+    path(
+        "sellers/me/bank-accounts/",
+        SellerBankAccountListCreateView.as_view(),
+        name="seller-bank-account-list",
+    ),
+    path(
+        "sellers/me/bank-accounts/<int:account_id>/",
+        SellerBankAccountDetailView.as_view(),
+        name="seller-bank-account-detail",
+    ),
+    path(
+        "sellers/me/bank-accounts/<int:account_id>/set-default/",
+        SellerBankAccountDefaultView.as_view(),
+        name="seller-bank-account-set-default",
+    ),
+    path(
+        "admin/sellers/<int:seller_id>/bank-accounts/",
+        AdminSellerBankAccountListView.as_view(),
+        name="admin-seller-bank-account-list",
     ),
 ]
