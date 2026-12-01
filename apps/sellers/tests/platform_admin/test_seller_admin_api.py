@@ -7,6 +7,7 @@ from apps.access.models import Permission, Role
 from apps.access.registry.types import PLATFORM
 from apps.core.models import AuditLog
 
+from apps.sellers.bank_accounts.services import add_bank_account
 from apps.sellers.models import SellerStatus, SellerType
 from apps.sellers.profile.services import (
     register_seller,
@@ -63,9 +64,13 @@ def make_seller(seller_type=SellerType.PERSONAL, *, with_legal_info=False):
         upsert_seller_legal_info(
             seller=seller,
             national_id=VALID_NATIONAL_ID,
-            sheba=VALID_SHEBA,
-            account_holder_name="علی رضایی",
             **extra,
+        )
+        add_bank_account(
+            actor=user,
+            seller=seller,
+            holder_name="علی رضایی",
+            sheba=VALID_SHEBA,
         )
     return user, seller
 

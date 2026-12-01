@@ -2,6 +2,7 @@ from django.db import IntegrityError, transaction
 
 from apps.core.audit import log_event
 from apps.sellers.exceptions import (
+    BankAccountRequiredError,
     LegalInfoIncompleteError,
     LegalInfoLockedError,
     LegalInfoValidationError,
@@ -11,9 +12,7 @@ from apps.sellers.models import Seller, SellerLegalInfo, SellerStatus, SellerTyp
 from apps.sellers.platform_admin.services import change_seller_status
 from apps.sellers.validators import (
     is_valid_national_code,
-    is_valid_sheba,
     normalize_digits,
-    normalize_sheba,
 )
 
 
@@ -29,8 +28,6 @@ def _validate_legal_info(
     *,
     seller_type,
     national_id,
-    sheba,
-    account_holder_name,
     company_name="",
     company_national_id="",
     registration_number="",
@@ -41,14 +38,6 @@ def _validate_legal_info(
     clean_national_id = normalize_digits(national_id)
     if not is_valid_national_code(clean_national_id):
         errors["national_id"] = ["کد ملی معتبر نیست."]
-
-    clean_sheba = normalize_sheba(sheba)
-    if not is_valid_sheba(clean_sheba):
-        errors["sheba"] = ["شماره شبا معتبر نیست. نمونه: IR062960000000100324200001"]
-
-    clean_holder = _clean_text(account_holder_name)
-    if not clean_holder:
-        errors["account_holder_name"] = ["نام صاحب حساب الزامی است."]
 
     clean_company = _clean_text(company_name)
     clean_company_id = normalize_digits(company_national_id)
@@ -74,8 +63,6 @@ def _validate_legal_info(
 
     return {
         "national_id": clean_national_id,
-        "sheba": clean_sheba,
-        "account_holder_name": clean_holder,
         "company_name": clean_company,
         "company_national_id": clean_company_id,
         "registration_number": clean_reg,
@@ -113,8 +100,6 @@ def upsert_seller_legal_info(
     *,
     seller,
     national_id,
-    sheba,
-    account_holder_name,
     company_name="",
     company_national_id="",
     registration_number="",
@@ -129,8 +114,6 @@ def upsert_seller_legal_info(
     cleaned = _validate_legal_info(
         seller_type=seller.seller_type,
         national_id=national_id,
-        sheba=sheba,
-        account_holder_name=account_holder_name,
         company_name=company_name,
         company_national_id=company_national_id,
         registration_number=registration_number,
@@ -156,6 +139,8 @@ def submit_seller_for_review(*, seller, actor=None):
     seller = Seller.objects.select_for_update().get(pk=seller.pk)
     if not SellerLegalInfo.objects.filter(seller=seller).exists():
         raise LegalInfoIncompleteError()
+    if not seller.bank_accounts.exists():
+        raise BankAccountRequiredError()
 
     return change_seller_status(
         seller=seller,

@@ -6,6 +6,7 @@ from rest_framework.views import APIView
 
 from . import selectors, services
 from apps.sellers.exceptions import (
+    BankAccountRequiredError,
     InvalidSellerTransitionError,
     LegalInfoIncompleteError,
     LegalInfoLockedError,
@@ -97,6 +98,10 @@ class SellerSubmitReviewView(APIView):
         except LegalInfoIncompleteError:
             raise ValidationError(
                 {"legal_info": ["ابتدا اطلاعات حقوقی را تکمیل و ذخیره کنید."]}
+            )
+        except BankAccountRequiredError:
+            raise ValidationError(
+                {"bank_account": ["ابتدا دست‌کم یک حساب بانکی اضافه کنید."]}
             )
         except InvalidSellerTransitionError:
             raise ValidationError(

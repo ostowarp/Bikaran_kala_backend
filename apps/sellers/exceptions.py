@@ -28,3 +28,7 @@ class LegalInfoLockedError(SellerError):
 
 class LegalInfoIncompleteError(SellerError):
     """اطلاعات حقوقی هنوز ثبت یا کامل نشده است."""
+
+
+class BankAccountRequiredError(SellerError):
+    """فروشنده هنوز هیچ حساب بانکی ثبت نکرده است."""

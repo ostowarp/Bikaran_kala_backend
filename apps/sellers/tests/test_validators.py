@@ -64,7 +64,5 @@ class LegalInfoModelTests(TestCase):
         info = SellerLegalInfo.objects.create(
             seller=seller,
             national_id="0084575948",
-            sheba=VALID_SHEBA,
-            account_holder_name="Ali Rezaei",
         )
         self.assertEqual(seller.legal_info, info)

@@ -48,7 +48,7 @@ class Seller(models.Model):
     
 
 class SellerLegalInfo(models.Model):
-    """اطلاعات هویتی و بانکی فروشنده (حساس: هرگز در لاگ و فهرست‌ها نمایش داده نشود)."""
+    """اطلاعات هویتی و حقوقی فروشنده (حساس: هرگز در لاگ و فهرست‌ها نمایش داده نشود)."""
 
     seller = models.OneToOneField(
         Seller,
@@ -57,8 +57,6 @@ class SellerLegalInfo(models.Model):
         verbose_name="فروشنده",
     )
     national_id = models.CharField("کد ملی", max_length=10)
-    sheba = models.CharField("شماره شبا", max_length=26)
-    account_holder_name = models.CharField("نام صاحب حساب", max_length=150)
 
     # فقط برای فروشنده‌ی حقوقی (business)
     company_name = models.CharField("نام شرکت", max_length=150, blank=True)
@@ -137,3 +135,42 @@ class SellerDocument(models.Model):
 
     def __str__(self):
         return f"document #{self.pk} of seller #{self.seller_id}"
+
+
+class SellerBankAccount(models.Model):
+    """یک حساب بانکی فروشنده برای واریز پول (تسویه).
+
+    مثل کارت‌های بانکی داخل کیف پول: فروشنده چند حساب دارد و یکی از آن‌ها
+    «پیش‌فرض» است.
+    """
+
+    seller = models.ForeignKey(
+        Seller,
+        on_delete=models.CASCADE,
+        related_name="bank_accounts",
+        verbose_name="فروشنده",
+    )
+    holder_name = models.CharField("نام صاحب حساب", max_length=150)
+    sheba = models.CharField("شماره شبا", max_length=26)
+    is_default = models.BooleanField("حساب پیش‌فرض", default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "حساب بانکی فروشنده"
+        verbose_name_plural = "حساب‌های بانکی فروشندگان"
+        ordering = ("id",)
+        constraints = [
+            models.UniqueConstraint(
+                fields=["seller", "sheba"],
+                name="uniq_bank_account_seller_sheba",
+            ),
+            models.UniqueConstraint(
+                fields=["seller"],
+                condition=models.Q(is_default=True),
+                name="uniq_default_bank_account_per_seller",
+            ),
+        ]
+
+    def __str__(self):
+        return f"bank account #{self.pk} of seller #{self.seller_id}"
