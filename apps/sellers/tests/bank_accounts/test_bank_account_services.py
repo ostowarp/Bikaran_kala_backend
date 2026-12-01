@@ -1,6 +1,3 @@
-import importlib
-
-from django.apps import apps as django_apps
 from django.db import IntegrityError, transaction
 from django.test import SimpleTestCase, TestCase
 from rest_framework.exceptions import NotFound, ValidationError
@@ -11,7 +8,6 @@ from apps.sellers.bank_accounts.services import MAX_BANK_ACCOUNTS_PER_SELLER
 from apps.sellers.models import (
     Seller,
     SellerBankAccount,
-    SellerLegalInfo,
     SellerStatus,
     SellerType,
 )
@@ -19,10 +15,6 @@ from apps.sellers.profile.services import register_seller
 from apps.sellers.validators import is_valid_sheba
 
 SAMPLE_SHEBA = "IR062960000000100324200001"
-# مثل یک فایل: اسمش با عدد شروع می‌شود، پس با importlib باز می‌شود
-copy_migration = importlib.import_module(
-    "apps.sellers.migrations.0005_copy_legal_info_bank_accounts"
-)
 
 
 def make_sheba(n):
@@ -340,39 +332,3 @@ class BankAccountConstraintTests(TestCase):
         self.create(self.seller, 1, True)
         self.seller.delete()
         self.assertEqual(SellerBankAccount.objects.count(), 0)
-
-
-class CopyLegalInfoMigrationTests(TestCase):
-    """تابع migration شماره ۰۰۰۵ را مستقیم صدا می‌زنیم.
-
-    این بخش در کامیت ۳ (حذف ستون‌ها از SellerLegalInfo) برداشته می‌شود.
-    """
-
-    def setUp(self):
-        _, self.seller = make_seller()
-
-    def make_legal_info(self):
-        return SellerLegalInfo.objects.create(
-            seller=self.seller,
-            national_id="0084575948",
-            sheba=SAMPLE_SHEBA,
-            account_holder_name="Ali Rezaei",
-        )
-
-    def test_legal_info_is_copied_to_default_account(self):
-        self.make_legal_info()
-        copy_migration.copy_bank_accounts(django_apps, None)
-        account = SellerBankAccount.objects.get(seller=self.seller)
-        self.assertEqual(account.sheba, SAMPLE_SHEBA)
-        self.assertEqual(account.holder_name, "Ali Rezaei")
-        self.assertTrue(account.is_default)
-
-    def test_running_twice_does_not_duplicate(self):
-        self.make_legal_info()
-        copy_migration.copy_bank_accounts(django_apps, None)
-        copy_migration.copy_bank_accounts(django_apps, None)
-        self.assertEqual(self.seller.bank_accounts.count(), 1)
-
-    def test_seller_without_legal_info_gets_no_account(self):
-        copy_migration.copy_bank_accounts(django_apps, None)
-        self.assertEqual(self.seller.bank_accounts.count(), 0)

@@ -6,6 +6,7 @@ from apps.access.members.services import set_platform_role
 from apps.access.models import Permission, Role
 from apps.access.registry.types import PLATFORM
 
+from apps.sellers.bank_accounts.services import add_bank_account
 from apps.sellers.models import SellerStatus, SellerType
 from apps.sellers.profile.services import (
     register_seller,
@@ -61,9 +62,13 @@ def make_seller(seller_type=SellerType.PERSONAL, *, with_legal_info=False):
         upsert_seller_legal_info(
             seller=seller,
             national_id=VALID_NATIONAL_ID,
-            sheba=VALID_SHEBA,
-            account_holder_name="علی رضایی",
             **extra,
+        )
+        add_bank_account(
+            actor=user,
+            seller=seller,
+            holder_name="علی رضایی",
+            sheba=VALID_SHEBA,
         )
     return user, seller
 
@@ -93,13 +98,12 @@ class SellerLegalInfoApiTests(TestCase):
             "/api/v1/sellers/me/legal-info/",
             {
                 "national_id": VALID_NATIONAL_ID,
-                "sheba": VALID_SHEBA,
-                "account_holder_name": "علی رضایی",
             },
             format="json",
         )
         self.assertEqual(res.status_code, 200)
-        self.assertEqual(res.data["sheba"], VALID_SHEBA)
+        self.assertEqual(res.data["national_id"], VALID_NATIONAL_ID)
+        self.assertNotIn("sheba", res.data)
         self.assertTrue(api.get("/api/v1/sellers/me/").data["has_legal_info"])
         self.assertEqual(api.get("/api/v1/sellers/me/legal-info/").status_code, 200)
 
@@ -109,8 +113,6 @@ class SellerLegalInfoApiTests(TestCase):
             "/api/v1/sellers/me/legal-info/",
             {
                 "national_id": VALID_NATIONAL_ID,
-                "sheba": VALID_SHEBA,
-                "account_holder_name": "شرکت تست",
             },
             format="json",
         )
@@ -133,9 +135,15 @@ class SellerLegalInfoApiTests(TestCase):
             "/api/v1/sellers/me/legal-info/",
             {
                 "national_id": VALID_NATIONAL_ID,
-                "sheba": VALID_SHEBA,
-                "account_holder_name": "تغییر",
             },
             format="json",
         )
         self.assertEqual(locked.status_code, 400)
+
+
+    def test_submit_without_bank_account_returns_400(self):
+        user, seller = make_seller()
+        upsert_seller_legal_info(seller=seller, national_id=VALID_NATIONAL_ID)
+        res = client_for(user).post("/api/v1/sellers/me/submit/")
+        self.assertEqual(res.status_code, 400)
+        self.assertIn("bank_account", res.data["error"]["details"])

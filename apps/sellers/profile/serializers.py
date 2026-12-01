@@ -53,8 +53,6 @@ class SellerSerializer(serializers.ModelSerializer):
 
 class SellerLegalInfoInputSerializer(serializers.Serializer):
     national_id = serializers.CharField(max_length=20)
-    sheba = serializers.CharField(max_length=40)
-    account_holder_name = serializers.CharField(max_length=150)
     company_name = serializers.CharField(
         max_length=150, required=False, allow_blank=True, default=""
     )
@@ -74,8 +72,6 @@ class SellerLegalInfoSerializer(serializers.ModelSerializer):
         model = SellerLegalInfo
         fields = [
             "national_id",
-            "sheba",
-            "account_holder_name",
             "company_name",
             "company_national_id",
             "registration_number",
