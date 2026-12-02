@@ -58,6 +58,7 @@ INSTALLED_APPS = [
     # pricing app
     "apps.pricing",
     "apps.discounts",
+    "apps.inventory",
 ]
 
 MIDDLEWARE = [
