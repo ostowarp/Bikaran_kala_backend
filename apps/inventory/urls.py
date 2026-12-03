@@ -1,0 +1,83 @@
+from django.urls import path
+
+from .warehouses.admin_store_views import (
+    AdminStoreWarehouseDetailView,
+    AdminStoreWarehouseListView,
+)
+from .warehouses.admin_views import (
+    AdminWarehouseActivateView,
+    AdminWarehouseDeactivateView,
+    AdminWarehouseDetailView,
+    AdminWarehouseListCreateView,
+    AdminWarehouseSetDefaultView,
+)
+from .warehouses.views import (
+    StoreWarehouseActivateView,
+    StoreWarehouseDeactivateView,
+    StoreWarehouseDetailView,
+    StoreWarehouseListCreateView,
+    StoreWarehouseSetDefaultView,
+)
+
+urlpatterns = [
+    path(
+        "stores/<int:pk>/warehouses/",
+        StoreWarehouseListCreateView.as_view(),
+        name="store-warehouse-list-create",
+    ),
+    path(
+        "stores/<int:pk>/warehouses/<int:warehouse_id>/",
+        StoreWarehouseDetailView.as_view(),
+        name="store-warehouse-detail",
+    ),
+    path(
+        "stores/<int:pk>/warehouses/<int:warehouse_id>/set-default/",
+        StoreWarehouseSetDefaultView.as_view(),
+        name="store-warehouse-set-default",
+    ),
+    path(
+        "stores/<int:pk>/warehouses/<int:warehouse_id>/activate/",
+        StoreWarehouseActivateView.as_view(),
+        name="store-warehouse-activate",
+    ),
+    path(
+        "stores/<int:pk>/warehouses/<int:warehouse_id>/deactivate/",
+        StoreWarehouseDeactivateView.as_view(),
+        name="store-warehouse-deactivate",
+    ),
+    path(
+        "admin/warehouses/",
+        AdminWarehouseListCreateView.as_view(),
+        name="admin-warehouse-list-create",
+    ),
+    path(
+        "admin/warehouses/<int:warehouse_id>/",
+        AdminWarehouseDetailView.as_view(),
+        name="admin-warehouse-detail",
+    ),
+    path(
+        "admin/warehouses/<int:warehouse_id>/set-default/",
+        AdminWarehouseSetDefaultView.as_view(),
+        name="admin-warehouse-set-default",
+    ),
+    path(
+        "admin/warehouses/<int:warehouse_id>/activate/",
+        AdminWarehouseActivateView.as_view(),
+        name="admin-warehouse-activate",
+    ),
+    path(
+        "admin/warehouses/<int:warehouse_id>/deactivate/",
+        AdminWarehouseDeactivateView.as_view(),
+        name="admin-warehouse-deactivate",
+    ),
+    path(
+        "admin/stores/<int:store_id>/warehouses/",
+        AdminStoreWarehouseListView.as_view(),
+        name="admin-store-warehouse-list",
+    ),
+    path(
+        "admin/stores/<int:store_id>/warehouses/<int:warehouse_id>/",
+        AdminStoreWarehouseDetailView.as_view(),
+        name="admin-store-warehouse-detail",
+    ),
+]
