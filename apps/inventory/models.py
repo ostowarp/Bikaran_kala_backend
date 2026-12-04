@@ -1,6 +1,6 @@
 from django.conf import settings
 from django.db import models
-from django.db.models import Q
+from django.db.models import F, Q
 
 
 class Warehouse(models.Model):
@@ -220,3 +220,229 @@ class StockMovement(models.Model):
 
     def __str__(self):
         return f"{self.kind} {self.change} #{self.pk}"
+
+
+class StockTransfer(models.Model):
+    """Moves goods between two warehouses for one owner.
+
+    seller_internal    -> seller moves own goods between own warehouses (instant).
+    platform_internal  -> admin moves goods between central warehouses (instant).
+    seller_to_platform -> seller sends goods to a central warehouse (workflow).
+    return_to_seller   -> seller requests goods back from central warehouse (workflow).
+    """
+
+    class Kind(models.TextChoices):
+        SELLER_INTERNAL = "seller_internal", "انتقال داخلی فروشنده"
+        PLATFORM_INTERNAL = "platform_internal", "انتقال داخلی پلتفرم"
+        SELLER_TO_PLATFORM = "seller_to_platform", "ارسال به انبار مرکزی"
+        RETURN_TO_SELLER = "return_to_seller", "برگشت به انبار فروشنده"
+
+    class Status(models.TextChoices):
+        REQUESTED = "requested", "درخواست‌شده"
+        APPROVED = "approved", "تأییدشده"
+        SHIPPED = "shipped", "ارسال‌شده"
+        RECEIVED = "received", "دریافت‌شده"
+        REJECTED = "rejected", "ردشده"
+        CANCELLED = "cancelled", "لغوشده"
+
+    kind = models.CharField("نوع انتقال", max_length=30, choices=Kind.choices)
+    status = models.CharField(
+        "وضعیت",
+        max_length=20,
+        choices=Status.choices,
+        default=Status.REQUESTED,
+        db_index=True,
+    )
+    from_warehouse = models.ForeignKey(
+        Warehouse,
+        verbose_name="انبار مبدأ",
+        on_delete=models.PROTECT,
+        related_name="outgoing_transfers",
+    )
+    to_warehouse = models.ForeignKey(
+        Warehouse,
+        verbose_name="انبار مقصد",
+        on_delete=models.PROTECT,
+        related_name="incoming_transfers",
+    )
+    owner = models.ForeignKey(
+        "stores.Store",
+        verbose_name="مالک کالا",
+        on_delete=models.PROTECT,
+        related_name="stock_transfers",
+        null=True,
+        blank=True,
+    )
+    note = models.CharField("یادداشت", max_length=200, blank=True)
+    rejection_reason = models.CharField("دلیل رد", max_length=200, blank=True)
+    discrepancy_note = models.CharField("یادداشت اختلاف", max_length=200, blank=True)
+
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="درخواست‌دهنده",
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="تأییدکننده",
+        on_delete=models.PROTECT,
+        related_name="+",
+        null=True,
+        blank=True,
+    )
+    rejected_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="ردکننده",
+        on_delete=models.PROTECT,
+        related_name="+",
+        null=True,
+        blank=True,
+    )
+    cancelled_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="لغوکننده",
+        on_delete=models.PROTECT,
+        related_name="+",
+        null=True,
+        blank=True,
+    )
+    shipped_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="ارسال‌کننده",
+        on_delete=models.PROTECT,
+        related_name="+",
+        null=True,
+        blank=True,
+    )
+    received_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="دریافت‌کننده",
+        on_delete=models.PROTECT,
+        related_name="+",
+        null=True,
+        blank=True,
+    )
+
+    approved_at = models.DateTimeField("زمان تأیید", null=True, blank=True)
+    rejected_at = models.DateTimeField("زمان رد", null=True, blank=True)
+    cancelled_at = models.DateTimeField("زمان لغو", null=True, blank=True)
+    shipped_at = models.DateTimeField("زمان ارسال", null=True, blank=True)
+    received_at = models.DateTimeField("زمان دریافت", null=True, blank=True)
+    created_at = models.DateTimeField("زمان ساخت", auto_now_add=True, db_index=True)
+    updated_at = models.DateTimeField("زمان ویرایش", auto_now=True)
+
+    class Meta:
+        verbose_name = "انتقال موجودی"
+        verbose_name_plural = "انتقال‌های موجودی"
+        ordering = ["-created_at", "-id"]
+        indexes = [
+            models.Index(
+                fields=["owner", "-created_at"],
+                name="stk_tr_owner_created_idx",
+            ),
+            models.Index(
+                fields=["status", "-created_at"],
+                name="stk_tr_status_created_idx",
+            ),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=~Q(from_warehouse=F("to_warehouse")),
+                name="stock_transfer_distinct_warehouses",
+            ),
+            # Meta cannot see Kind or Status, so values are written as text.
+            models.CheckConstraint(
+                condition=Q(kind="platform_internal") | Q(owner__isnull=False),
+                name="stock_transfer_owner_required_unless_platform",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    ~Q(kind__in=["seller_internal", "platform_internal"])
+                    | Q(status="received")
+                ),
+                name="stock_transfer_instant_must_be_received",
+            ),
+            models.CheckConstraint(
+                condition=~Q(status="rejected") | ~Q(rejection_reason=""),
+                name="stock_transfer_rejected_needs_reason",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.kind} ({self.status}) #{self.pk}"
+
+
+class StockTransferLine(models.Model):
+    """One variant line inside a StockTransfer.
+
+    quantity_sent is filled on ship. quantity_received is filled on receive
+    and may be 0 when the whole line is missing; discrepancy is computed.
+    """
+
+    transfer = models.ForeignKey(
+        StockTransfer,
+        verbose_name="انتقال",
+        on_delete=models.PROTECT,
+        related_name="lines",
+    )
+    variant = models.ForeignKey(
+        "catalog.ProductVariant",
+        verbose_name="واریانت",
+        on_delete=models.PROTECT,
+        related_name="transfer_lines",
+    )
+    quantity_requested = models.DecimalField(
+        "تعداد درخواستی", max_digits=12, decimal_places=3
+    )
+    quantity_sent = models.DecimalField(
+        "تعداد ارسالی", max_digits=12, decimal_places=3, null=True, blank=True
+    )
+    quantity_received = models.DecimalField(
+        "تعداد دریافتی", max_digits=12, decimal_places=3, null=True, blank=True
+    )
+
+    class Meta:
+        verbose_name = "ردیف انتقال"
+        verbose_name_plural = "ردیف‌های انتقال"
+        ordering = ["id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["transfer", "variant"],
+                name="transfer_line_unique_variant",
+            ),
+            models.CheckConstraint(
+                condition=Q(quantity_requested__gt=0),
+                name="transfer_line_requested_positive",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(quantity_sent__isnull=True)
+                    | (
+                        Q(quantity_sent__gt=0)
+                        & Q(quantity_sent__lte=F("quantity_requested"))
+                    )
+                ),
+                name="transfer_line_sent_valid",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(quantity_received__isnull=True)
+                    | (
+                        Q(quantity_sent__isnull=False)
+                        & Q(quantity_received__gte=0)
+                        & Q(quantity_received__lte=F("quantity_sent"))
+                    )
+                ),
+                name="transfer_line_received_valid",
+            ),
+        ]
+
+    @property
+    def discrepancy(self):
+        if self.quantity_sent is None or self.quantity_received is None:
+            return None
+        return self.quantity_sent - self.quantity_received
+
+    def __str__(self):
+        return f"transfer #{self.transfer_id}: {self.variant_id} x {self.quantity_requested}"
