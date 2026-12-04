@@ -156,7 +156,7 @@ class WarehousesForKindTests(SimpleTestCase):
 
     def test_platform_internal(self):
         self.check("platform_internal", wh(1), wh(2), None)
-        self.check("platform_internal", wh(1), wh(2), store(5))
+        self.fails("platform_internal", wh(1), wh(2), store(5))
         self.fails("platform_internal", wh(1), wh(2, 5), None)
 
     def test_seller_to_platform(self):

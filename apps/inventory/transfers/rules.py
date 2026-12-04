@@ -109,6 +109,10 @@ def validate_warehouses_for_kind(kind, from_warehouse, to_warehouse, owner):
             )
         return
     if kind == "platform_internal":
+        if owner is not None:
+            raise TransferRuleError(
+                "در انتقال داخلی پلتفرم مالک کالا باید خالی باشد."
+            )
         if from_warehouse.store_id is not None or to_warehouse.store_id is not None:
             raise TransferRuleError(
                 "در انتقال داخلی پلتفرم هر دو انبار باید مرکزی باشند."
@@ -139,3 +143,51 @@ def validate_transition(current_status, target_status):
         raise ValueError(f"Unknown transfer status: {current_status}")
     if target_status not in ALLOWED_TRANSITIONS[current_status]:
         raise TransferRuleError("تغییر وضعیت انتقال در این مرحله مجاز نیست.")
+
+
+SELLER = "seller"
+PLATFORM = "platform"
+
+ACTION_SIDES = {
+    "seller_to_platform": {
+        "approve": PLATFORM,
+        "reject": PLATFORM,
+        "cancel": SELLER,
+        "ship": SELLER,
+        "receive": PLATFORM,
+    },
+    "return_to_seller": {
+        "approve": PLATFORM,
+        "reject": PLATFORM,
+        "cancel": SELLER,
+        "ship": PLATFORM,
+        "receive": SELLER,
+    },
+}
+
+ACTION_TARGETS = {
+    "approve": "approved",
+    "reject": "rejected",
+    "cancel": "cancelled",
+    "ship": "shipped",
+    "receive": "received",
+}
+
+
+def target_status(action):
+    """The status an action leads to. An unknown action is a programming error."""
+    try:
+        return ACTION_TARGETS[action]
+    except KeyError:
+        raise ValueError(f"Unknown transfer action: {action}") from None
+
+
+def validate_actor_side(kind, action, side):
+    """Check that this side (seller or platform) may do this step."""
+    if side not in (SELLER, PLATFORM):
+        raise ValueError(f"Unknown actor side: {side}")
+    sides = ACTION_SIDES.get(kind)
+    if sides is None or action not in sides:
+        raise ValueError(f"No action {action} for transfer kind {kind}")
+    if sides[action] != side:
+        raise TransferRuleError("این مرحله را باید طرف دیگر انتقال انجام دهد.")
