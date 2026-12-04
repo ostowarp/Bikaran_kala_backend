@@ -1,0 +1,155 @@
+"""Stock services: the only place that writes stock items and movements."""
+from decimal import Decimal
+
+from django.db import IntegrityError, transaction
+from rest_framework.exceptions import ValidationError
+
+from apps.catalog.models import ProductVariant, StoreProduct
+from apps.core.audit import log_event
+from apps.inventory.models import StockItem, StockMovement
+from apps.inventory.stock import rules
+
+OPENING = "stock.opening"
+ADJUSTED = "stock.adjusted"
+PLATFORM_ADJUSTED = "stock.platform_adjusted"
+
+KIND_OPENING = "opening"
+KIND_ADJUSTMENT = "adjustment"
+KIND_PLATFORM_ADJUSTMENT = "platform_adjustment"
+
+APPROVED = "approved"
+
+LOG_ACTIONS = {
+    KIND_OPENING: OPENING,
+    KIND_ADJUSTMENT: ADJUSTED,
+    KIND_PLATFORM_ADJUSTMENT: PLATFORM_ADJUSTED,
+}
+
+
+def _fail(field, message):
+    raise ValidationError({field: [message]})
+
+
+def _run(field, func, *args, **kwargs):
+    """Call a pure rule and turn StockRuleError into a DRF error."""
+    try:
+        return func(*args, **kwargs)
+    except rules.StockRuleError as exc:
+        _fail(field, str(exc))
+
+
+def _check_can_receive(warehouse, variant, owner):
+    """Increases need an active warehouse/variant and a sellable product."""
+    if not warehouse.is_active:
+        _fail("warehouse_id", "انبار غیرفعال است.")
+    product = variant.product
+    if not variant.is_active or not product.is_active:
+        _fail("variant_id", "کالا یا واریانت غیرفعال است.")
+    if warehouse.store_id is None and product.status != APPROVED:
+        _fail("variant_id", "کالا هنوز تأیید نشده و در انبار مرکزی پذیرفته نمی‌شود.")
+    if owner is not None and not StoreProduct.objects.filter(
+        store=owner, variant=variant
+    ).exists():
+        _fail("variant_id", "این کالا در فهرست کالاهای فروشگاه نیست.")
+
+
+def _find_item(warehouse, variant, owner):
+    return (
+        StockItem.objects.select_for_update()
+        .filter(warehouse=warehouse, variant=variant, owner=owner)
+        .first()
+    )
+
+
+def _create_item(warehouse, variant, owner):
+    """Create an empty row; on a race, lock and return the winner's row."""
+    try:
+        with transaction.atomic():
+            return StockItem.objects.create(
+                warehouse=warehouse, variant=variant, owner=owner,
+                quantity=Decimal("0"),
+            )
+    except IntegrityError:
+        return _find_item(warehouse, variant, owner)
+
+
+def apply_movement(
+    *, actor, warehouse, variant, owner, kind, change, reason="",
+    min_reason=0, first_kind=None, reference_type="", reference_id="",
+):
+    """Apply one signed change to a stock row, write the movement and the log.
+
+    Returns the created StockMovement.
+    """
+    if kind not in LOG_ACTIONS:
+        raise ValueError(f"Unsupported movement kind: {kind}")
+    with transaction.atomic():
+        variant = ProductVariant.objects.select_related("product__unit").get(
+            pk=variant.pk
+        )
+        unit = variant.product.unit
+        allows_decimal = bool(unit and unit.allows_decimal)
+        delta = _run("change", rules.clean_change, change,
+                     allows_decimal=allows_decimal)
+        text = _run("reason", rules.clean_reason, reason, min_length=min_reason)
+        _run("warehouse_id", rules.validate_owner_for_warehouse, owner, warehouse)
+        if delta > 0:
+            _check_can_receive(warehouse, variant, owner)
+
+        item = _find_item(warehouse, variant, owner)
+        used_kind = kind
+        if item is None:
+            if delta < 0:
+                _fail("change", "موجودی کافی نیست.")
+            item = _create_item(warehouse, variant, owner)
+            if first_kind:
+                used_kind = first_kind
+
+        new_quantity = item.quantity + delta
+        if new_quantity < 0:
+            _fail("change", "موجودی کافی نیست.")
+        if new_quantity > rules.MAX_QUANTITY:
+            _fail("change", "موجودی از سقف مجاز بیشتر می‌شود.")
+
+        item.quantity = new_quantity
+        item.save(update_fields=["quantity", "updated_at"])
+        movement = StockMovement.objects.create(
+            stock_item=item, kind=used_kind, change=delta,
+            quantity_after=new_quantity, reason=text, actor=actor,
+            reference_type=reference_type, reference_id=reference_id,
+        )
+        log_event(
+            action=LOG_ACTIONS[used_kind],
+            actor=actor,
+            store=owner,
+            target=item,
+            metadata={
+                "stock_item_id": item.pk,
+                "warehouse_id": warehouse.pk,
+                "variant_id": variant.pk,
+                "owner_store_id": owner.pk if owner else None,
+                "change": str(delta),
+                "quantity_after": str(new_quantity),
+            },
+        )
+        return movement
+
+
+def adjust_stock(*, actor, store, warehouse, variant, change, reason=""):
+    """Seller adjusts own row in own warehouse; first time is an opening."""
+    if warehouse.store_id != store.pk:
+        _fail("warehouse_id", "این انبار متعلق به فروشگاه شما نیست.")
+    return apply_movement(
+        actor=actor, warehouse=warehouse, variant=variant, owner=store,
+        kind=KIND_ADJUSTMENT, change=change, reason=reason,
+        first_kind=KIND_OPENING,
+    )
+
+
+def platform_adjust_stock(*, actor, owner, warehouse, variant, change, reason):
+    """Platform admin adjusts any row (owner may be None); reason is required."""
+    return apply_movement(
+        actor=actor, warehouse=warehouse, variant=variant, owner=owner,
+        kind=KIND_PLATFORM_ADJUSTMENT, change=change, reason=reason,
+        min_reason=rules.MIN_PLATFORM_REASON_LENGTH,
+    )

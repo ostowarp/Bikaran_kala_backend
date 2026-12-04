@@ -2,14 +2,22 @@ from decimal import Decimal
 
 from apps.access.factories import make_user
 from apps.catalog.factories import make_product, make_variant
-from apps.catalog.models import CatalogProduct
+from apps.catalog.models import CatalogProduct, StoreProduct
 from apps.inventory.models import StockItem, StockMovement
 
 
 def make_stock_variant(**product_extra):
-    """An approved product with one default variant."""
-    product = make_product(status=CatalogProduct.Status.APPROVED, **product_extra)
+    """A product with one default variant. The product is approved unless told otherwise."""
+    product_extra.setdefault("status", CatalogProduct.Status.APPROVED)
+    product = make_product(**product_extra)
     return make_variant(product, is_default=True)
+
+
+def make_store_product(store, variant, created_by):
+    """Create the StoreProduct that a seller needs before stocking a variant."""
+    return StoreProduct.objects.create(
+        store=store, variant=variant, created_by=created_by
+    )
 
 
 def make_stock_item(warehouse, variant, owner=None, quantity=0):
