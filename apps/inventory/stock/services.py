@@ -14,12 +14,16 @@ ADJUSTED = "stock.adjusted"
 PLATFORM_ADJUSTED = "stock.platform_adjusted"
 TRANSFER_IN = "stock.transfer_in"
 TRANSFER_OUT = "stock.transfer_out"
+COUNT_IN = "stock.count_in"
+COUNT_OUT = "stock.count_out"
 
 KIND_OPENING = "opening"
 KIND_ADJUSTMENT = "adjustment"
 KIND_PLATFORM_ADJUSTMENT = "platform_adjustment"
 KIND_TRANSFER_IN = "transfer_in"
 KIND_TRANSFER_OUT = "transfer_out"
+KIND_COUNT_IN = "count_in"
+KIND_COUNT_OUT = "count_out"
 
 APPROVED = "approved"
 
@@ -29,6 +33,8 @@ LOG_ACTIONS = {
     KIND_PLATFORM_ADJUSTMENT: PLATFORM_ADJUSTED,
     KIND_TRANSFER_IN: TRANSFER_IN,
     KIND_TRANSFER_OUT: TRANSFER_OUT,
+    KIND_COUNT_IN: COUNT_IN,
+    KIND_COUNT_OUT: COUNT_OUT,
 }
 
 
@@ -97,8 +103,8 @@ def apply_movement(
         allows_decimal = bool(unit and unit.allows_decimal)
         delta = _run("change", rules.clean_change, change,
                      allows_decimal=allows_decimal)
-        wrong_in = kind == KIND_TRANSFER_IN and delta <= 0
-        wrong_out = kind == KIND_TRANSFER_OUT and delta >= 0
+        wrong_in = kind in (KIND_TRANSFER_IN, KIND_COUNT_IN) and delta <= 0
+        wrong_out = kind in (KIND_TRANSFER_OUT, KIND_COUNT_OUT) and delta >= 0
         if wrong_in or wrong_out:
             raise ValueError(f"Wrong sign for movement kind: {kind}")
         text = _run("reason", rules.clean_reason, reason, min_length=min_reason)
