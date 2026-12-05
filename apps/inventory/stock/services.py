@@ -12,10 +12,14 @@ from apps.inventory.stock import rules
 OPENING = "stock.opening"
 ADJUSTED = "stock.adjusted"
 PLATFORM_ADJUSTED = "stock.platform_adjusted"
+TRANSFER_IN = "stock.transfer_in"
+TRANSFER_OUT = "stock.transfer_out"
 
 KIND_OPENING = "opening"
 KIND_ADJUSTMENT = "adjustment"
 KIND_PLATFORM_ADJUSTMENT = "platform_adjustment"
+KIND_TRANSFER_IN = "transfer_in"
+KIND_TRANSFER_OUT = "transfer_out"
 
 APPROVED = "approved"
 
@@ -23,6 +27,8 @@ LOG_ACTIONS = {
     KIND_OPENING: OPENING,
     KIND_ADJUSTMENT: ADJUSTED,
     KIND_PLATFORM_ADJUSTMENT: PLATFORM_ADJUSTED,
+    KIND_TRANSFER_IN: TRANSFER_IN,
+    KIND_TRANSFER_OUT: TRANSFER_OUT,
 }
 
 
@@ -91,6 +97,10 @@ def apply_movement(
         allows_decimal = bool(unit and unit.allows_decimal)
         delta = _run("change", rules.clean_change, change,
                      allows_decimal=allows_decimal)
+        wrong_in = kind == KIND_TRANSFER_IN and delta <= 0
+        wrong_out = kind == KIND_TRANSFER_OUT and delta >= 0
+        if wrong_in or wrong_out:
+            raise ValueError(f"Wrong sign for movement kind: {kind}")
         text = _run("reason", rules.clean_reason, reason, min_length=min_reason)
         _run("warehouse_id", rules.validate_owner_for_warehouse, owner, warehouse)
         if delta > 0:
@@ -153,3 +163,6 @@ def platform_adjust_stock(*, actor, owner, warehouse, variant, change, reason):
         kind=KIND_PLATFORM_ADJUSTMENT, change=change, reason=reason,
         min_reason=rules.MIN_PLATFORM_REASON_LENGTH,
     )
+
+
+check_can_receive = _check_can_receive

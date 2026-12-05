@@ -10,6 +10,22 @@ from .stock.views import (
     StoreStockListView,
     StoreStockMovementListView,
 )
+from .transfers.admin_views import (
+    AdminTransferApproveView,
+    AdminTransferDetailView,
+    AdminTransferListCreateView,
+    AdminTransferReceiveView,
+    AdminTransferRejectView,
+    AdminTransferShipView,
+)
+from .transfers.views import (
+    StoreCentralWarehouseListView,
+    StoreTransferCancelView,
+    StoreTransferDetailView,
+    StoreTransferListCreateView,
+    StoreTransferReceiveView,
+    StoreTransferShipView,
+)
 from .warehouses.admin_store_views import (
     AdminStoreWarehouseDetailView,
     AdminStoreWarehouseListView,
@@ -119,5 +135,65 @@ urlpatterns = [
         "admin/stock-movements/",
         AdminStockMovementListView.as_view(),
         name="admin-stock-movement-list",
+    ),
+    path(
+        "stores/<int:pk>/central-warehouses/",
+        StoreCentralWarehouseListView.as_view(),
+        name="store-central-warehouse-list",
+    ),
+    path(
+        "stores/<int:pk>/transfers/",
+        StoreTransferListCreateView.as_view(),
+        name="store-transfer-list-create",
+    ),
+    path(
+        "stores/<int:pk>/transfers/<int:transfer_id>/",
+        StoreTransferDetailView.as_view(),
+        name="store-transfer-detail",
+    ),
+    path(
+        "stores/<int:pk>/transfers/<int:transfer_id>/cancel/",
+        StoreTransferCancelView.as_view(),
+        name="store-transfer-cancel",
+    ),
+    path(
+        "stores/<int:pk>/transfers/<int:transfer_id>/ship/",
+        StoreTransferShipView.as_view(),
+        name="store-transfer-ship",
+    ),
+    path(
+        "stores/<int:pk>/transfers/<int:transfer_id>/receive/",
+        StoreTransferReceiveView.as_view(),
+        name="store-transfer-receive",
+    ),
+    path(
+        "admin/transfers/",
+        AdminTransferListCreateView.as_view(),
+        name="admin-transfer-list-create",
+    ),
+    path(
+        "admin/transfers/<int:transfer_id>/",
+        AdminTransferDetailView.as_view(),
+        name="admin-transfer-detail",
+    ),
+    path(
+        "admin/transfers/<int:transfer_id>/approve/",
+        AdminTransferApproveView.as_view(),
+        name="admin-transfer-approve",
+    ),
+    path(
+        "admin/transfers/<int:transfer_id>/reject/",
+        AdminTransferRejectView.as_view(),
+        name="admin-transfer-reject",
+    ),
+    path(
+        "admin/transfers/<int:transfer_id>/ship/",
+        AdminTransferShipView.as_view(),
+        name="admin-transfer-ship",
+    ),
+    path(
+        "admin/transfers/<int:transfer_id>/receive/",
+        AdminTransferReceiveView.as_view(),
+        name="admin-transfer-receive",
     ),
 ]
