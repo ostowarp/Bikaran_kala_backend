@@ -1,6 +1,7 @@
 """Platform admin API of stocktakes: read side."""
 
 from drf_spectacular.utils import extend_schema
+from rest_framework import status
 from rest_framework.exceptions import NotFound
 from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
@@ -9,8 +10,9 @@ from rest_framework.views import APIView
 from apps.access.permissions import require_platform_permission
 from apps.inventory.stock.view_helpers import paginate, read_query
 
-from . import selectors
+from . import selectors, services
 from .serializers import (
+    AdminStocktakeCreateSerializer,
     AdminStocktakeQuerySerializer,
     StocktakeDetailSerializer,
     StocktakeLineQuerySerializer,
@@ -19,6 +21,7 @@ from .serializers import (
 )
 
 VIEW_PERMISSION = "platform.inventory.stock.view"
+ADJUST_PERMISSION = "platform.inventory.stock.adjust"
 
 
 class AdminStocktakeListView(APIView):
@@ -42,12 +45,51 @@ class AdminStocktakeListView(APIView):
         )
         return paginate(request, stocktakes, StocktakeSerializer)
 
+    @extend_schema(
+        request=AdminStocktakeCreateSerializer,
+        responses={201: StocktakeDetailSerializer},
+    )
+    def post(self, request):
+        require_platform_permission(request.user, ADJUST_PERMISSION)
+        serializer = AdminStocktakeCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        warehouse = data["warehouse"]
+        stocktake = services.start_stocktake(
+            actor=request.user,
+            warehouse=warehouse,
+            kind=data["kind"],
+            lines=[
+                {
+                    "variant": line["variant"],
+                    "owner": _line_owner(line, warehouse),
+                }
+                for line in data.get("lines", [])
+            ],
+            note=data["note"],
+        )
+        return Response(
+            _detail_data(_get_stocktake(stocktake.pk)),
+            status=status.HTTP_201_CREATED,
+        )
+
 
 def _get_stocktake(stocktake_id):
     stocktake = selectors.get_stocktake(stocktake_id)
     if stocktake is None:
         raise NotFound("انبارگردانی پیدا نشد.")
     return stocktake
+
+
+def _line_owner(line, warehouse):
+    """Empty owner: the platform (central) or the warehouse's seller."""
+    owner = line.get("owner_store")
+    return owner if owner is not None else warehouse.store
+
+
+def _detail_data(stocktake):
+    context = {"counts": selectors.get_stocktake_counts(stocktake)}
+    return StocktakeDetailSerializer(stocktake, context=context).data
 
 
 class AdminStocktakeDetailView(APIView):

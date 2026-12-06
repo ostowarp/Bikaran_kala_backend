@@ -2,8 +2,9 @@
 
 from rest_framework import serializers
 
+from apps.catalog.models import ProductVariant
 from apps.catalog.products.input_serializers import StrictSerializer
-from apps.inventory.models import Stocktake, StocktakeLine
+from apps.inventory.models import Stocktake, StocktakeLine, Warehouse
 from apps.inventory.stock.serializers import (
     MAX_ID,
     StockUnitSerializer,
@@ -135,6 +136,43 @@ class StocktakeCreateSerializer(StrictSerializer):
         default="",
         max_length=MAX_TEXT_LENGTH,
         error_messages=_messages("یادداشت"),
+    )
+
+
+class AdminStocktakeLineInputSerializer(StrictSerializer):
+    """One line of a partial stocktake. An empty owner is set by the view."""
+
+    variant_id = serializers.PrimaryKeyRelatedField(
+        source="variant",
+        queryset=ProductVariant.objects.all(),
+        error_messages=_messages("واریانت"),
+    )
+    owner_store_id = serializers.PrimaryKeyRelatedField(
+        source="owner_store",
+        queryset=Store.objects.all(),
+        allow_null=True,
+        default=None,
+        error_messages=_messages("فروشگاه مالک"),
+    )
+
+
+class AdminStocktakeCreateSerializer(StocktakeCreateSerializer):
+    """Platform body: any warehouse, and each line may name its owner."""
+
+    warehouse_id = serializers.PrimaryKeyRelatedField(
+        source="warehouse",
+        queryset=Warehouse.objects.all(),
+        error_messages=_messages("انبار"),
+    )
+    lines = AdminStocktakeLineInputSerializer(
+        many=True,
+        required=False,
+        max_length=rules.MAX_PARTIAL_LINES,
+        error_messages={
+            "not_a_list": "ردیف‌ها معتبر نیست.",
+            "null": "ردیف‌ها معتبر نیست.",
+            "max_length": "تعداد ردیف‌ها بیش از حد مجاز است.",
+        },
     )
 
 
