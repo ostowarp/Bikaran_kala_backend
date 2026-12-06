@@ -115,6 +115,46 @@ class StocktakeCreateSerializer(StrictSerializer):
     )
 
 
+MAX_COUNTS_PER_REQUEST = 500
+
+
+class StocktakeCountInputSerializer(StrictSerializer):
+    """One counted line. A missing note keeps the old note."""
+
+    line_id = serializers.IntegerField(
+        min_value=1,
+        max_value=MAX_ID,
+        error_messages=_messages("ردیف"),
+    )
+    counted_quantity = serializers.CharField(
+        max_length=30,
+        error_messages=_messages("مقدار شمارش"),
+    )
+    note = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        max_length=MAX_TEXT_LENGTH,
+        error_messages=_messages("یادداشت"),
+    )
+
+
+class StocktakeCountsSerializer(StrictSerializer):
+    """Body of the count call. The counting rules live in the service."""
+
+    counts = StocktakeCountInputSerializer(
+        many=True,
+        allow_empty=False,
+        max_length=MAX_COUNTS_PER_REQUEST,
+        error_messages={
+            "required": "فهرست شمارش الزامی است.",
+            "not_a_list": "فهرست شمارش معتبر نیست.",
+            "null": "فهرست شمارش الزامی است.",
+            "empty": "دست‌کم یک ردیف شمارش لازم است.",
+            "max_length": "تعداد ردیف‌های شمارش بیش از حد مجاز است.",
+        },
+    )
+
+
 # ---------------------------------------------------------------- output
 
 

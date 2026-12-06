@@ -1,4 +1,4 @@
-"""Seller API of stocktakes: list, start, details and lines."""
+"""Seller API of stocktakes: list, start, count, details and lines."""
 
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
@@ -13,6 +13,7 @@ from apps.inventory.warehouses import selectors as warehouse_selectors
 
 from . import selectors, services
 from .serializers import (
+    StocktakeCountsSerializer,
     StocktakeCreateSerializer,
     StocktakeDetailSerializer,
     StocktakeLineQuerySerializer,
@@ -124,3 +125,25 @@ class StoreStocktakeLineListView(APIView):
             only_discrepancy=query.get("only_discrepancy", False),
         )
         return paginate(request, lines, StocktakeLineSerializer)
+
+
+class StoreStocktakeCountsView(APIView):
+    """Write counted quantities while the stocktake is in counting."""
+
+    parser_classes = [JSONParser]
+
+    @extend_schema(
+        request=StocktakeCountsSerializer,
+        responses={200: StocktakeDetailSerializer},
+    )
+    def put(self, request, pk, stocktake_id):
+        store = get_store_with_permission(request.user, pk, MANAGE_PERMISSION)
+        stocktake = _get_stocktake(store, stocktake_id)
+        serializer = StocktakeCountsSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        services.record_counts(
+            actor=request.user,
+            stocktake=stocktake,
+            counts=serializer.validated_data["counts"],
+        )
+        return Response(_detail(_get_stocktake(store, stocktake.pk)))
