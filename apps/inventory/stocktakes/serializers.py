@@ -2,6 +2,7 @@
 
 from rest_framework import serializers
 
+from apps.catalog.products.input_serializers import StrictSerializer
 from apps.inventory.models import Stocktake, StocktakeLine
 from apps.inventory.stock.serializers import (
     MAX_ID,
@@ -9,6 +10,9 @@ from apps.inventory.stock.serializers import (
     StockVariantSerializer,
     StockWarehouseSerializer,
 )
+from apps.inventory.stocktakes import rules
+from apps.inventory.transfers.rules import MAX_TEXT_LENGTH
+from apps.inventory.transfers.serializers import StoreVariantField
 
 
 def _messages(label):
@@ -20,6 +24,9 @@ def _messages(label):
         "min_value": f"{label} معتبر نیست.",
         "max_value": f"{label} معتبر نیست.",
         "invalid_choice": f"{label} معتبر نیست.",
+        "incorrect_type": f"{label} معتبر نیست.",
+        "does_not_exist": f"{label} پیدا نشد.",
+        "max_length": f"{label} بیش از حد مجاز طولانی است.",
     }
 
 
@@ -63,6 +70,49 @@ class StocktakeLineQuerySerializer(serializers.Serializer):
                 {"only_discrepancy": ["این دو فیلتر را نمی‌توان هم‌زمان به کار برد."]}
             )
         return attrs
+
+
+# ----------------------------------------------------------------- input
+
+
+class StocktakeLineInputSerializer(StrictSerializer):
+    """One line of a partial stocktake: only which variant to count."""
+
+    variant_id = StoreVariantField(
+        source="variant",
+        error_messages=_messages("واریانت"),
+    )
+
+
+class StocktakeCreateSerializer(StrictSerializer):
+    """Body of a new stocktake. The counting rules live in the service."""
+
+    warehouse_id = serializers.IntegerField(
+        min_value=1,
+        max_value=MAX_ID,
+        error_messages=_messages("انبار"),
+    )
+    kind = serializers.ChoiceField(
+        choices=Stocktake.Kind.choices,
+        error_messages=_messages("نوع انبارگردانی"),
+    )
+    lines = StocktakeLineInputSerializer(
+        many=True,
+        required=False,
+        max_length=rules.MAX_PARTIAL_LINES,
+        error_messages={
+            "not_a_list": "ردیف‌ها معتبر نیست.",
+            "null": "ردیف‌ها معتبر نیست.",
+            "max_length": "تعداد ردیف‌ها بیش از حد مجاز است.",
+        },
+    )
+    note = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        default="",
+        max_length=MAX_TEXT_LENGTH,
+        error_messages=_messages("یادداشت"),
+    )
 
 
 # ---------------------------------------------------------------- output

@@ -1,16 +1,19 @@
-"""Seller API of stocktakes: list, details and lines."""
+"""Seller API of stocktakes: list, start, details and lines."""
 
 from drf_spectacular.utils import extend_schema
-from rest_framework.exceptions import NotFound
+from rest_framework import status
+from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.access.permissions import get_store_with_permission
 from apps.inventory.stock.view_helpers import paginate, read_query
+from apps.inventory.warehouses import selectors as warehouse_selectors
 
-from . import selectors
+from . import selectors, services
 from .serializers import (
+    StocktakeCreateSerializer,
     StocktakeDetailSerializer,
     StocktakeLineQuerySerializer,
     StocktakeLineSerializer,
@@ -19,6 +22,7 @@ from .serializers import (
 )
 
 VIEW_PERMISSION = "inventory.stocktake.view"
+MANAGE_PERMISSION = "inventory.stocktake.manage"
 
 
 def _get_stocktake(store, stocktake_id):
@@ -33,8 +37,17 @@ def _detail(stocktake):
     return StocktakeDetailSerializer(stocktake, context={"counts": counts}).data
 
 
+def _find_warehouse(store, warehouse_id):
+    warehouse = warehouse_selectors.get_store_warehouse(store, warehouse_id)
+    if warehouse is None:
+        raise ValidationError(
+            {"warehouse_id": ["انبار انتخاب‌شده معتبر نیست."]}
+        )
+    return warehouse
+
+
 class StoreStocktakeListCreateView(APIView):
-    """List stocktakes of the store's own warehouses."""
+    """List and start stocktakes of the store's own warehouses."""
 
     parser_classes = [JSONParser]
 
@@ -52,6 +65,33 @@ class StoreStocktakeListCreateView(APIView):
             warehouse_id=query.get("warehouse_id"),
         )
         return paginate(request, stocktakes, StocktakeSerializer)
+
+    @extend_schema(
+        request=StocktakeCreateSerializer,
+        responses={201: StocktakeDetailSerializer},
+    )
+    def post(self, request, pk):
+        store = get_store_with_permission(request.user, pk, MANAGE_PERMISSION)
+        serializer = StocktakeCreateSerializer(
+            data=request.data, context={"store": store}
+        )
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        warehouse = _find_warehouse(store, data["warehouse_id"])
+        stocktake = services.start_stocktake(
+            actor=request.user,
+            warehouse=warehouse,
+            kind=data["kind"],
+            lines=[
+                {"variant": line["variant"], "owner": store}
+                for line in data.get("lines", [])
+            ],
+            note=data["note"],
+        )
+        return Response(
+            _detail(_get_stocktake(store, stocktake.pk)),
+            status=status.HTTP_201_CREATED,
+        )
 
 
 class StoreStocktakeDetailView(APIView):
