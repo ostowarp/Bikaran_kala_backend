@@ -1,5 +1,5 @@
 """Read-only stocktake queries. Views must read stocktakes only through these."""
-from django.db.models import F
+from django.db.models import Count, F, Q
 
 from apps.inventory.models import Stocktake, StocktakeLine
 
@@ -17,7 +17,7 @@ def _filter(qs, status, kind, warehouse_id):
         qs = qs.filter(kind=kind)
     if warehouse_id is not None:
         qs = qs.filter(warehouse_id=warehouse_id)
-    return qs
+    return qs.order_by("-id")
 
 
 def list_store_stocktakes(store, *, status=None, kind=None, warehouse_id=None):
@@ -67,4 +67,17 @@ def list_stocktake_lines(stocktake, *, only_uncounted=False,
         qs = qs.filter(counted_quantity__isnull=False).exclude(
             counted_quantity=F("expected_quantity")
         )
-    return qs
+    return qs.order_by("id")
+
+
+def get_stocktake_counts(stocktake):
+    """Line totals of one stocktake in one query, without loading the lines."""
+    counted = Q(counted_quantity__isnull=False)
+    differs = Q(counted_quantity__gt=F("expected_quantity")) | Q(
+        counted_quantity__lt=F("expected_quantity")
+    )
+    return StocktakeLine.objects.filter(stocktake=stocktake).aggregate(
+        line_count=Count("id"),
+        counted_count=Count("id", filter=counted),
+        discrepancy_count=Count("id", filter=differs),
+    )

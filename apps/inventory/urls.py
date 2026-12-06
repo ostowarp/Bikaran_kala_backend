@@ -10,6 +10,11 @@ from .stock.views import (
     StoreStockListView,
     StoreStockMovementListView,
 )
+from .stocktakes.views import (
+    StoreStocktakeDetailView,
+    StoreStocktakeLineListView,
+    StoreStocktakeListCreateView,
+)
 from .transfers.admin_views import (
     AdminTransferApproveView,
     AdminTransferDetailView,
@@ -165,6 +170,21 @@ urlpatterns = [
         "stores/<int:pk>/transfers/<int:transfer_id>/receive/",
         StoreTransferReceiveView.as_view(),
         name="store-transfer-receive",
+    ),
+    path(
+        "stores/<int:pk>/stocktakes/",
+        StoreStocktakeListCreateView.as_view(),
+        name="store-stocktake-list-create",
+    ),
+    path(
+        "stores/<int:pk>/stocktakes/<int:stocktake_id>/",
+        StoreStocktakeDetailView.as_view(),
+        name="store-stocktake-detail",
+    ),
+    path(
+        "stores/<int:pk>/stocktakes/<int:stocktake_id>/lines/",
+        StoreStocktakeLineListView.as_view(),
+        name="store-stocktake-lines",
     ),
     path(
         "admin/transfers/",

@@ -1,0 +1,157 @@
+"""Serializers of the stocktake API."""
+
+from rest_framework import serializers
+
+from apps.inventory.models import Stocktake, StocktakeLine
+from apps.inventory.stock.serializers import (
+    MAX_ID,
+    StockUnitSerializer,
+    StockVariantSerializer,
+    StockWarehouseSerializer,
+)
+
+
+def _messages(label):
+    return {
+        "required": f"{label} الزامی است.",
+        "null": f"{label} الزامی است.",
+        "blank": f"{label} الزامی است.",
+        "invalid": f"{label} معتبر نیست.",
+        "min_value": f"{label} معتبر نیست.",
+        "max_value": f"{label} معتبر نیست.",
+        "invalid_choice": f"{label} معتبر نیست.",
+    }
+
+
+# ----------------------------------------------------------------- query
+
+
+class StocktakeQuerySerializer(serializers.Serializer):
+    """Filters of a stocktake list. Unknown query keys (page, ...) are ignored."""
+
+    status = serializers.ChoiceField(
+        choices=Stocktake.Status.choices,
+        required=False,
+        error_messages=_messages("وضعیت"),
+    )
+    kind = serializers.ChoiceField(
+        choices=Stocktake.Kind.choices,
+        required=False,
+        error_messages=_messages("نوع انبارگردانی"),
+    )
+    warehouse_id = serializers.IntegerField(
+        required=False,
+        min_value=1,
+        max_value=MAX_ID,
+        error_messages=_messages("شناسه انبار"),
+    )
+
+
+class StocktakeLineQuerySerializer(serializers.Serializer):
+    """Filters of the lines of one stocktake."""
+
+    only_uncounted = serializers.BooleanField(
+        required=False, error_messages=_messages("فیلتر شمارش‌نشده‌ها")
+    )
+    only_discrepancy = serializers.BooleanField(
+        required=False, error_messages=_messages("فیلتر اختلاف‌ها")
+    )
+
+    def validate(self, attrs):
+        if attrs.get("only_uncounted") and attrs.get("only_discrepancy"):
+            raise serializers.ValidationError(
+                {"only_discrepancy": ["این دو فیلتر را نمی‌توان هم‌زمان به کار برد."]}
+            )
+        return attrs
+
+
+# ---------------------------------------------------------------- output
+
+
+class StocktakeSerializer(serializers.ModelSerializer):
+    """A stocktake as the list shows it.
+
+    Every actor id is shown as it is: a seller warehouse is counted only by
+    members of that seller, so there is no platform identity to hide.
+    """
+
+    warehouse = StockWarehouseSerializer(read_only=True)
+    kind_label = serializers.CharField(source="get_kind_display", read_only=True)
+    status_label = serializers.CharField(
+        source="get_status_display", read_only=True
+    )
+    created_by_id = serializers.IntegerField(read_only=True)
+    submitted_by_id = serializers.IntegerField(read_only=True)
+    applied_by_id = serializers.IntegerField(read_only=True)
+    rejected_by_id = serializers.IntegerField(read_only=True)
+    cancelled_by_id = serializers.IntegerField(read_only=True)
+
+    class Meta:
+        model = Stocktake
+        fields = [
+            "id",
+            "warehouse",
+            "kind",
+            "kind_label",
+            "status",
+            "status_label",
+            "note",
+            "rejection_reason",
+            "created_by_id",
+            "submitted_by_id",
+            "applied_by_id",
+            "rejected_by_id",
+            "cancelled_by_id",
+            "created_at",
+            "submitted_at",
+            "applied_at",
+            "rejected_at",
+            "cancelled_at",
+            "updated_at",
+        ]
+
+
+class StocktakeDetailSerializer(StocktakeSerializer):
+    """Adds line totals. context["counts"] comes from get_stocktake_counts."""
+
+    line_count = serializers.SerializerMethodField()
+    counted_count = serializers.SerializerMethodField()
+    discrepancy_count = serializers.SerializerMethodField()
+
+    class Meta(StocktakeSerializer.Meta):
+        fields = StocktakeSerializer.Meta.fields + [
+            "line_count",
+            "counted_count",
+            "discrepancy_count",
+        ]
+
+    def get_line_count(self, obj) -> int:
+        return self.context["counts"]["line_count"]
+
+    def get_counted_count(self, obj) -> int:
+        return self.context["counts"]["counted_count"]
+
+    def get_discrepancy_count(self, obj) -> int:
+        return self.context["counts"]["discrepancy_count"]
+
+
+class StocktakeLineSerializer(serializers.ModelSerializer):
+    variant = StockVariantSerializer(read_only=True)
+    unit = StockUnitSerializer(source="variant.product.unit", read_only=True)
+    owner_store_id = serializers.IntegerField(source="owner_id", read_only=True)
+    discrepancy = serializers.DecimalField(
+        max_digits=13, decimal_places=3, read_only=True, allow_null=True
+    )
+
+    class Meta:
+        model = StocktakeLine
+        fields = [
+            "id",
+            "variant",
+            "unit",
+            "owner_store_id",
+            "expected_quantity",
+            "counted_quantity",
+            "discrepancy",
+            "note",
+        ]
