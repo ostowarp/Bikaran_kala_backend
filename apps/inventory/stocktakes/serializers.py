@@ -155,6 +155,15 @@ class StocktakeCountsSerializer(StrictSerializer):
     )
 
 
+class StocktakeRejectSerializer(StrictSerializer):
+    """Body of a rejection; the minimum length is checked by the rules."""
+
+    reason = serializers.CharField(
+        max_length=MAX_TEXT_LENGTH,
+        error_messages=_messages("دلیل رد"),
+    )
+
+
 # ---------------------------------------------------------------- output
 
 

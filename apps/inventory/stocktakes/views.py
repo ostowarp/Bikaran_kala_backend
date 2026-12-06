@@ -1,4 +1,4 @@
-"""Seller API of stocktakes: list, start, count, details and lines."""
+"""Seller API of stocktakes: read, start, count and change status."""
 
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
@@ -9,6 +9,7 @@ from rest_framework.views import APIView
 
 from apps.access.permissions import get_store_with_permission
 from apps.inventory.stock.view_helpers import paginate, read_query
+from apps.inventory.transfers.serializers import EmptyBodySerializer
 from apps.inventory.warehouses import selectors as warehouse_selectors
 
 from . import selectors, services
@@ -19,6 +20,7 @@ from .serializers import (
     StocktakeLineQuerySerializer,
     StocktakeLineSerializer,
     StocktakeQuerySerializer,
+    StocktakeRejectSerializer,
     StocktakeSerializer,
 )
 
@@ -147,3 +149,84 @@ class StoreStocktakeCountsView(APIView):
             counts=serializer.validated_data["counts"],
         )
         return Response(_detail(_get_stocktake(store, stocktake.pk)))
+
+
+def _run_action(request, pk, stocktake_id, serializer_class, action):
+    """Shared steps of the four status changes.
+
+    Order: permission, 404, body (400), service, then re-read the details.
+    """
+    store = get_store_with_permission(request.user, pk, MANAGE_PERMISSION)
+    stocktake = _get_stocktake(store, stocktake_id)
+    serializer = serializer_class(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    action(
+        actor=request.user,
+        stocktake=stocktake,
+        **serializer.validated_data,
+    )
+    return Response(_detail(_get_stocktake(store, stocktake.pk)))
+
+
+class StoreStocktakeSubmitView(APIView):
+    """Send a finished count for approval."""
+
+    parser_classes = [JSONParser]
+
+    @extend_schema(
+        request=EmptyBodySerializer,
+        responses={200: StocktakeDetailSerializer},
+    )
+    def post(self, request, pk, stocktake_id):
+        return _run_action(
+            request, pk, stocktake_id, EmptyBodySerializer,
+            services.submit_stocktake,
+        )
+
+
+class StoreStocktakeCancelView(APIView):
+    """Cancel a stocktake that is counting or submitted."""
+
+    parser_classes = [JSONParser]
+
+    @extend_schema(
+        request=EmptyBodySerializer,
+        responses={200: StocktakeDetailSerializer},
+    )
+    def post(self, request, pk, stocktake_id):
+        return _run_action(
+            request, pk, stocktake_id, EmptyBodySerializer,
+            services.cancel_stocktake,
+        )
+
+
+class StoreStocktakeRejectView(APIView):
+    """Reject a submitted stocktake with a reason."""
+
+    parser_classes = [JSONParser]
+
+    @extend_schema(
+        request=StocktakeRejectSerializer,
+        responses={200: StocktakeDetailSerializer},
+    )
+    def post(self, request, pk, stocktake_id):
+        return _run_action(
+            request, pk, stocktake_id, StocktakeRejectSerializer,
+            services.reject_stocktake,
+        )
+
+
+class StoreStocktakeApplyView(APIView):
+    """Write the differences of a submitted stocktake into the ledger."""
+
+    parser_classes = [JSONParser]
+
+    @extend_schema(
+        request=EmptyBodySerializer,
+        responses={200: StocktakeDetailSerializer},
+    )
+    def post(self, request, pk, stocktake_id):
+        return _run_action(
+            request, pk, stocktake_id, EmptyBodySerializer,
+            services.apply_stocktake,
+        )
