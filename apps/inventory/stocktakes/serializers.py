@@ -13,6 +13,7 @@ from apps.inventory.stock.serializers import (
 from apps.inventory.stocktakes import rules
 from apps.inventory.transfers.rules import MAX_TEXT_LENGTH
 from apps.inventory.transfers.serializers import StoreVariantField
+from apps.stores.models import Store
 
 
 def _messages(label):
@@ -52,6 +53,28 @@ class StocktakeQuerySerializer(serializers.Serializer):
         max_value=MAX_ID,
         error_messages=_messages("شناسه انبار"),
     )
+
+
+class AdminStocktakeQuerySerializer(StocktakeQuerySerializer):
+    """Filters for stocktakes across platform warehouses."""
+
+    store_id = serializers.PrimaryKeyRelatedField(
+        source="store",
+        queryset=Store.objects.all(),
+        required=False,
+        error_messages=_messages("فروشگاه"),
+    )
+    central = serializers.BooleanField(
+        required=False,
+        error_messages=_messages("انبار مرکزی"),
+    )
+
+    def validate(self, attrs):
+        if attrs.get("store") is not None and attrs.get("central"):
+            raise serializers.ValidationError(
+                {"store_id": ["فیلتر فروشگاه و انبار مرکزی را نمی‌توان با هم داد."]}
+            )
+        return attrs
 
 
 class StocktakeLineQuerySerializer(serializers.Serializer):
