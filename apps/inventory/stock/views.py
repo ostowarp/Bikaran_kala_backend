@@ -68,8 +68,11 @@ class StoreStockAdjustView(APIView):
             change=data["change"],
             reason=data["reason"],
         )
+        member_ids = selectors.get_store_member_user_ids(store)
         return Response(
-            SellerStockMovementSerializer(movement).data,
+            SellerStockMovementSerializer(
+                movement, context={"member_ids": member_ids}
+            ).data,
             status=status.HTTP_201_CREATED,
         )
 
@@ -92,4 +95,9 @@ class StoreStockMovementListView(APIView):
             variant_id=query.get("variant_id"),
             kind=query.get("kind"),
         )
-        return paginate(request, movements, SellerStockMovementSerializer)
+        return paginate(
+            request,
+            movements,
+            SellerStockMovementSerializer,
+            context={"member_ids": selectors.get_store_member_user_ids(store)},
+        )

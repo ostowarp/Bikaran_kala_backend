@@ -244,15 +244,15 @@ class StockMovementSerializer(serializers.ModelSerializer):
 
 
 class SellerStockMovementSerializer(StockMovementSerializer):
-    """Seller view: platform-side movements hide the admin's identity."""
+    """Seller view: only the store's own people are shown as actors."""
 
     actor_id = serializers.SerializerMethodField()
 
     def get_actor_id(self, obj) -> int | None:
-        kind = StockMovement.Kind
-        if obj.kind == kind.PLATFORM_ADJUSTMENT:
+        if obj.kind == StockMovement.Kind.PLATFORM_ADJUSTMENT:
             return None
-        if obj.kind in (kind.TRANSFER_IN, kind.TRANSFER_OUT):
-            if obj.stock_item.warehouse.is_central:
-                return None
-        return obj.actor_id
+        if obj.stock_item.warehouse.is_central:
+            return None
+        if obj.actor_id in self.context.get("member_ids", ()):
+            return obj.actor_id
+        return None

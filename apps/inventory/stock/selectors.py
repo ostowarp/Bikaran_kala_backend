@@ -3,6 +3,7 @@ from decimal import Decimal
 
 from django.db.models import Sum
 
+from apps.access.models import StoreMembership
 from apps.inventory.models import StockItem, StockMovement
 
 ZERO = Decimal("0")
@@ -130,3 +131,13 @@ def platform_available(variant_ids):
     for row in rows:
         result[row["variant_id"]] = row["total"]
     return result
+
+
+def get_store_member_user_ids(store):
+    """Ids of the store owner and of its active members, as a set."""
+    ids = set(
+        StoreMembership.objects.filter(store=store, is_active=True)
+        .values_list("user_id", flat=True)
+    )
+    ids.add(store.seller.owner_id)
+    return ids
