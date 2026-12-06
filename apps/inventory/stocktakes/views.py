@@ -8,12 +8,15 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.access.permissions import get_store_with_permission
+from apps.inventory.stock import selectors as stock_selectors
 from apps.inventory.stock.view_helpers import paginate, read_query
 from apps.inventory.transfers.serializers import EmptyBodySerializer
 from apps.inventory.warehouses import selectors as warehouse_selectors
 
 from . import selectors, services
 from .serializers import (
+    SellerStocktakeDetailSerializer,
+    SellerStocktakeSerializer,
     StocktakeCountsSerializer,
     StocktakeCreateSerializer,
     StocktakeDetailSerializer,
@@ -35,9 +38,12 @@ def _get_stocktake(store, stocktake_id):
     return stocktake
 
 
-def _detail(stocktake):
-    counts = selectors.get_stocktake_counts(stocktake)
-    return StocktakeDetailSerializer(stocktake, context={"counts": counts}).data
+def _detail(store, stocktake):
+    context = {
+        "counts": selectors.get_stocktake_counts(stocktake),
+        "member_ids": stock_selectors.get_store_member_user_ids(store),
+    }
+    return SellerStocktakeDetailSerializer(stocktake, context=context).data
 
 
 def _find_warehouse(store, warehouse_id):
@@ -67,7 +73,13 @@ class StoreStocktakeListCreateView(APIView):
             kind=query.get("kind"),
             warehouse_id=query.get("warehouse_id"),
         )
-        return paginate(request, stocktakes, StocktakeSerializer)
+        member_ids = stock_selectors.get_store_member_user_ids(store)
+        return paginate(
+            request,
+            stocktakes,
+            SellerStocktakeSerializer,
+            context={"member_ids": member_ids},
+        )
 
     @extend_schema(
         request=StocktakeCreateSerializer,
@@ -92,7 +104,7 @@ class StoreStocktakeListCreateView(APIView):
             note=data["note"],
         )
         return Response(
-            _detail(_get_stocktake(store, stocktake.pk)),
+            _detail(store, _get_stocktake(store, stocktake.pk)),
             status=status.HTTP_201_CREATED,
         )
 
@@ -105,7 +117,7 @@ class StoreStocktakeDetailView(APIView):
     @extend_schema(responses={200: StocktakeDetailSerializer})
     def get(self, request, pk, stocktake_id):
         store = get_store_with_permission(request.user, pk, VIEW_PERMISSION)
-        return Response(_detail(_get_stocktake(store, stocktake_id)))
+        return Response(_detail(store, _get_stocktake(store, stocktake_id)))
 
 
 class StoreStocktakeLineListView(APIView):
@@ -148,7 +160,7 @@ class StoreStocktakeCountsView(APIView):
             stocktake=stocktake,
             counts=serializer.validated_data["counts"],
         )
-        return Response(_detail(_get_stocktake(store, stocktake.pk)))
+        return Response(_detail(store, _get_stocktake(store, stocktake.pk)))
 
 
 def _run_action(request, pk, stocktake_id, serializer_class, action):
@@ -165,7 +177,7 @@ def _run_action(request, pk, stocktake_id, serializer_class, action):
         stocktake=stocktake,
         **serializer.validated_data,
     )
-    return Response(_detail(_get_stocktake(store, stocktake.pk)))
+    return Response(_detail(store, _get_stocktake(store, stocktake.pk)))
 
 
 class StoreStocktakeSubmitView(APIView):

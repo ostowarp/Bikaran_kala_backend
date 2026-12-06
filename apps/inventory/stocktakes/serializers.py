@@ -170,8 +170,8 @@ class StocktakeRejectSerializer(StrictSerializer):
 class StocktakeSerializer(serializers.ModelSerializer):
     """A stocktake as the list shows it.
 
-    Every actor id is shown as it is: a seller warehouse is counted only by
-    members of that seller, so there is no platform identity to hide.
+    Every actor id is shown as it is. The platform API uses this one; the
+    seller API uses the Seller classes below, which hide platform staff.
     """
 
     warehouse = StockWarehouseSerializer(read_only=True)
@@ -232,6 +232,40 @@ class StocktakeDetailSerializer(StocktakeSerializer):
 
     def get_discrepancy_count(self, obj) -> int:
         return self.context["counts"]["discrepancy_count"]
+
+
+class _SellerIdentityMixin:
+    """Shows an actor id only when it is one of the store's own people.
+
+    context["member_ids"] comes from get_store_member_user_ids. Without it
+    every actor id is hidden.
+    """
+
+    ACTOR_FIELDS = (
+        "created_by_id",
+        "submitted_by_id",
+        "applied_by_id",
+        "rejected_by_id",
+        "cancelled_by_id",
+    )
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        member_ids = self.context.get("member_ids", ())
+        for name in self.ACTOR_FIELDS:
+            if data.get(name) not in member_ids:
+                data[name] = None
+        return data
+
+
+class SellerStocktakeSerializer(_SellerIdentityMixin, StocktakeSerializer):
+    """A stocktake in the list, as the seller sees it."""
+
+
+class SellerStocktakeDetailSerializer(
+    _SellerIdentityMixin, StocktakeDetailSerializer
+):
+    """A stocktake with line totals, as the seller sees it."""
 
 
 class StocktakeLineSerializer(serializers.ModelSerializer):
