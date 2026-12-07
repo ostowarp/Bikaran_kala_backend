@@ -14,6 +14,7 @@ from . import selectors, services
 from .serializers import (
     AdminStocktakeCreateSerializer,
     AdminStocktakeQuerySerializer,
+    StocktakeCountsSerializer,
     StocktakeDetailSerializer,
     StocktakeLineQuerySerializer,
     StocktakeLineSerializer,
@@ -126,3 +127,25 @@ class AdminStocktakeLineListView(APIView):
             only_discrepancy=query.get("only_discrepancy", False),
         )
         return paginate(request, lines, StocktakeLineSerializer)
+
+
+class AdminStocktakeCountsView(APIView):
+    """Write counted quantities of any stocktake while it is counting."""
+
+    parser_classes = [JSONParser]
+
+    @extend_schema(
+        request=StocktakeCountsSerializer,
+        responses={200: StocktakeDetailSerializer},
+    )
+    def put(self, request, stocktake_id):
+        require_platform_permission(request.user, ADJUST_PERMISSION)
+        stocktake = _get_stocktake(stocktake_id)
+        serializer = StocktakeCountsSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        services.record_counts(
+            actor=request.user,
+            stocktake=stocktake,
+            counts=serializer.validated_data["counts"],
+        )
+        return Response(_detail_data(_get_stocktake(stocktake.pk)))

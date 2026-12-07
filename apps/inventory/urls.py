@@ -11,6 +11,7 @@ from .stock.views import (
     StoreStockMovementListView,
 )
 from .stocktakes.admin_views import (
+    AdminStocktakeCountsView,
     AdminStocktakeDetailView,
     AdminStocktakeLineListView,
     AdminStocktakeListView,
@@ -265,5 +266,10 @@ urlpatterns = [
         "admin/stocktakes/<int:stocktake_id>/lines/",
         AdminStocktakeLineListView.as_view(),
         name="admin-stocktake-lines",
+    ),
+    path(
+        "admin/stocktakes/<int:stocktake_id>/counts/",
+        AdminStocktakeCountsView.as_view(),
+        name="admin-stocktake-counts",
     ),
 ]
