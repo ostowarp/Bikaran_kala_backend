@@ -1,8 +1,5 @@
 """Placement services: the only place that writes StockPlacement rows."""
-from decimal import Decimal
-
 from django.db import transaction
-from django.db.models import Sum
 from rest_framework.exceptions import ValidationError
 
 from apps.catalog.models import ProductVariant
@@ -13,6 +10,7 @@ from apps.inventory.models import (
     Warehouse,
     WarehouseLocation,
 )
+from apps.inventory.placements.selectors import placed_total
 from apps.inventory.stock import rules
 
 PLACED = "stock_placement.placed"
@@ -74,13 +72,6 @@ def _require_receiving(warehouse, name, row):
         _fail(name, "محل غیرفعال است.")
 
 
-def _placed_total(item):
-    total = StockPlacement.objects.filter(stock_item=item).aggregate(
-        total=Sum("quantity")
-    )["total"]
-    return total or Decimal("0")
-
-
 def _add(item, location, amount):
     row = (
         StockPlacement.objects.select_for_update()
@@ -133,7 +124,7 @@ def place_stock(*, actor, store, stock_item, location, quantity):
         item, warehouse = _lock_item(store, stock_item)
         rows = _lock_locations(item, location=location)
         _require_receiving(warehouse, "location", rows["location"])
-        if _placed_total(item) + amount > item.quantity:
+        if placed_total(item) + amount > item.quantity:
             _fail(
                 "quantity", "جمع تعداد در محل‌ها از موجودی بیشتر می‌شود."
             )
