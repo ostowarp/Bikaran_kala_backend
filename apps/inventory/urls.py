@@ -1,6 +1,8 @@
 from django.urls import path
 
 from .locations.views import (
+    StoreLocationActivateView,
+    StoreLocationDeactivateView,
     StoreLocationDetailView,
     StoreLocationListCreateView,
 )
@@ -90,6 +92,18 @@ urlpatterns = [
         "<int:location_id>/",
         StoreLocationDetailView.as_view(),
         name="store-warehouse-location-detail",
+    ),
+    path(
+        "stores/<int:pk>/warehouses/<int:warehouse_id>/locations/"
+        "<int:location_id>/activate/",
+        StoreLocationActivateView.as_view(),
+        name="store-warehouse-location-activate",
+    ),
+    path(
+        "stores/<int:pk>/warehouses/<int:warehouse_id>/locations/"
+        "<int:location_id>/deactivate/",
+        StoreLocationDeactivateView.as_view(),
+        name="store-warehouse-location-deactivate",
     ),
     path(
         "stores/<int:pk>/warehouses/<int:warehouse_id>/set-default/",

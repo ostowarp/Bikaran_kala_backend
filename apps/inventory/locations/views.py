@@ -16,6 +16,7 @@ from .serializers import (
     LocationCreateSerializer,
     LocationQuerySerializer,
     LocationSerializer,
+    LocationUpdateSerializer,
 )
 
 VIEW_PERMISSION = "inventory.warehouse.view"
@@ -89,3 +90,55 @@ class StoreLocationDetailView(APIView):
         )
         location = _get_location_or_404(warehouse, location_id)
         return Response(LocationSerializer(location).data)
+
+    @extend_schema(
+        request=LocationUpdateSerializer, responses={200: LocationSerializer}
+    )
+    def patch(self, request, pk, warehouse_id, location_id):
+        warehouse = _get_warehouse_or_404(
+            request.user, pk, warehouse_id, MANAGE_PERMISSION
+        )
+        location = _get_location_or_404(warehouse, location_id)
+        serializer = LocationUpdateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        location = services.rename_location(
+            actor=request.user,
+            location=location,
+            **serializer.validated_data,
+        )
+        return Response(LocationSerializer(location).data)
+
+
+def _toggle_location(request, pk, warehouse_id, location_id, is_active):
+    warehouse = _get_warehouse_or_404(
+        request.user, pk, warehouse_id, MANAGE_PERMISSION
+    )
+    location = _get_location_or_404(warehouse, location_id)
+    location = services.set_location_active(
+        actor=request.user, location=location, is_active=is_active
+    )
+    return Response(LocationSerializer(location).data)
+
+
+class StoreLocationActivateView(APIView):
+    """Activate this location."""
+
+    parser_classes = [JSONParser]
+
+    @extend_schema(request=None, responses={200: LocationSerializer})
+    def post(self, request, pk, warehouse_id, location_id):
+        return _toggle_location(
+            request, pk, warehouse_id, location_id, True
+        )
+
+
+class StoreLocationDeactivateView(APIView):
+    """Deactivate this location."""
+
+    parser_classes = [JSONParser]
+
+    @extend_schema(request=None, responses={200: LocationSerializer})
+    def post(self, request, pk, warehouse_id, location_id):
+        return _toggle_location(
+            request, pk, warehouse_id, location_id, False
+        )
