@@ -1,5 +1,9 @@
 from django.urls import path
 
+from .locations.views import (
+    StoreLocationDetailView,
+    StoreLocationListCreateView,
+)
 from .stock.admin_views import (
     AdminStockAdjustView,
     AdminStockListView,
@@ -75,6 +79,17 @@ urlpatterns = [
         "stores/<int:pk>/warehouses/<int:warehouse_id>/",
         StoreWarehouseDetailView.as_view(),
         name="store-warehouse-detail",
+    ),
+    path(
+        "stores/<int:pk>/warehouses/<int:warehouse_id>/locations/",
+        StoreLocationListCreateView.as_view(),
+        name="store-warehouse-location-list-create",
+    ),
+    path(
+        "stores/<int:pk>/warehouses/<int:warehouse_id>/locations/"
+        "<int:location_id>/",
+        StoreLocationDetailView.as_view(),
+        name="store-warehouse-location-detail",
     ),
     path(
         "stores/<int:pk>/warehouses/<int:warehouse_id>/set-default/",
