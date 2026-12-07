@@ -690,3 +690,51 @@ class WarehouseLocation(models.Model):
 
     def __str__(self):
         return self.code
+
+
+class StockPlacement(models.Model):
+    """How many units of one stock row lie in one location.
+
+    The location must belong to the same warehouse as the stock row.
+    The sum of the placements of a stock row never exceeds its quantity;
+    the rest is "without location". A database rule cannot see across
+    tables, so the service layer enforces both rules under a lock.
+    A row with zero quantity is deleted. The movement ledger is not
+    touched, because the total quantity does not change.
+    """
+
+    stock_item = models.ForeignKey(
+        StockItem,
+        verbose_name="موجودی",
+        on_delete=models.PROTECT,
+        related_name="placements",
+    )
+    location = models.ForeignKey(
+        WarehouseLocation,
+        verbose_name="محل",
+        on_delete=models.PROTECT,
+        related_name="placements",
+    )
+    quantity = models.DecimalField(
+        "تعداد", max_digits=12, decimal_places=3
+    )
+    created_at = models.DateTimeField("زمان ساخت", auto_now_add=True)
+    updated_at = models.DateTimeField("زمان ویرایش", auto_now=True)
+
+    class Meta:
+        verbose_name = "جایگیری موجودی"
+        verbose_name_plural = "جایگیری‌های موجودی"
+        ordering = ["stock_item_id", "location_id", "id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(quantity__gt=0),
+                name="stock_placement_quantity_positive",
+            ),
+            models.UniqueConstraint(
+                fields=["stock_item", "location"],
+                name="stock_placement_unique_location",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.stock_item_id} @ {self.location_id}: {self.quantity}"
