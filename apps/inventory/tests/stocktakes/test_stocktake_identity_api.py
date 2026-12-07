@@ -81,3 +81,21 @@ class StocktakeIdentityApiTests(StocktakeFlowBase):
         self.assert_actor(stocktake, "created_by_id", sara.pk)
         self.assert_actor(stocktake, "submitted_by_id", sara.pk)
         self.assert_actor(stocktake, "applied_by_id", None)
+
+    def test_platform_staff_rejector_is_hidden(self):
+        stocktake = self.start_as(self.owner)
+        self.count(stocktake, (self.line(stocktake), "10"))
+        services.submit_stocktake(actor=self.owner, stocktake=stocktake)
+        services.reject_stocktake(
+            actor=self.admin, stocktake=stocktake, reason="Count again"
+        )
+        saved = self.reload(stocktake)
+        self.assertEqual(saved.rejected_by_id, self.admin.pk)
+        self.assert_actor(stocktake, "rejected_by_id", None)
+
+    def test_platform_staff_canceller_is_hidden(self):
+        stocktake = self.start_as(self.owner)
+        services.cancel_stocktake(actor=self.admin, stocktake=stocktake)
+        saved = self.reload(stocktake)
+        self.assertEqual(saved.cancelled_by_id, self.admin.pk)
+        self.assert_actor(stocktake, "cancelled_by_id", None)
