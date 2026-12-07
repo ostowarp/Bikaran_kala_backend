@@ -57,6 +57,14 @@ class MovementIdentityTests(SellerStockTestBase):
         movement = self.move(self.owner, item=item)
         self.assertIsNone(self.rows()[movement.pk]["actor_id"])
 
+    def test_platform_adjustment_hides_even_a_member(self):
+        movement = self.move(
+            self.owner, kind="platform_adjustment", change="1"
+        )
+        row = self.rows()[movement.pk]
+        self.assertIsNone(row["actor_id"])
+        self.assertTrue(row["is_platform"])
+
     def test_serializer_without_context_hides_everyone(self):
         movement = self.move(self.owner)
         data = SellerStockMovementSerializer(movement).data
