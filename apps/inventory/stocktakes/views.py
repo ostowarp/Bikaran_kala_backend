@@ -29,6 +29,7 @@ from .serializers import (
 
 VIEW_PERMISSION = "inventory.stocktake.view"
 MANAGE_PERMISSION = "inventory.stocktake.manage"
+ADJUST_PERMISSION = "inventory.stock.adjust"
 
 
 def _get_stocktake(store, stocktake_id):
@@ -163,12 +164,16 @@ class StoreStocktakeCountsView(APIView):
         return Response(_detail(store, _get_stocktake(store, stocktake.pk)))
 
 
-def _run_action(request, pk, stocktake_id, serializer_class, action):
+def _run_action(
+    request, pk, stocktake_id, serializer_class, action, also_require=None
+):
     """Shared steps of the four status changes.
 
     Order: permission, 404, body (400), service, then re-read the details.
     """
     store = get_store_with_permission(request.user, pk, MANAGE_PERMISSION)
+    if also_require:
+        get_store_with_permission(request.user, pk, also_require)
     stocktake = _get_stocktake(store, stocktake_id)
     serializer = serializer_class(data=request.data)
     serializer.is_valid(raise_exception=True)
@@ -241,4 +246,5 @@ class StoreStocktakeApplyView(APIView):
         return _run_action(
             request, pk, stocktake_id, EmptyBodySerializer,
             services.apply_stocktake,
+            also_require=ADJUST_PERMISSION,
         )

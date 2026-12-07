@@ -351,7 +351,7 @@ class StocktakeApplyTests(StatusApiBase):
 
     def test_actor_ids_are_real_members_of_the_seller(self):
         submitter, _ = add_member(self.store, [MANAGE])
-        applier, _ = add_member(self.store, [MANAGE])
+        applier, _ = add_member(self.store, [MANAGE, "inventory.stock.adjust"])
         self.count_differences()
         sent = self.post("submit", client=client_for(submitter))
         self.assertEqual(sent.status_code, 200)
