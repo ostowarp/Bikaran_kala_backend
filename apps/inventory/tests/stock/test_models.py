@@ -94,7 +94,7 @@ class StockMovementTests(TestCase):
         with self.assertRaises(IntegrityError), transaction.atomic():
             make_movement(self.item, **kwargs)
 
-    def test_kinds_are_the_agreed_five(self):
+    def test_kinds_are_the_agreed_seven(self):
         self.assertEqual(
             set(Kind.values),
             {
@@ -103,6 +103,8 @@ class StockMovementTests(TestCase):
                 "platform_adjustment",
                 "transfer_in",
                 "transfer_out",
+                "count_in",
+                "count_out",
             },
         )
 
@@ -117,6 +119,8 @@ class StockMovementTests(TestCase):
             (Kind.OPENING, "-1"),
             (Kind.TRANSFER_IN, "-1"),
             (Kind.TRANSFER_OUT, "1"),
+            (Kind.COUNT_IN, "-1"),
+            (Kind.COUNT_OUT, "1"),
         ]
         for kind, change in bad:
             with self.subTest(kind=kind, change=change):
@@ -127,6 +131,8 @@ class StockMovementTests(TestCase):
             (Kind.OPENING, "1"),
             (Kind.TRANSFER_IN, "1"),
             (Kind.TRANSFER_OUT, "-1"),
+            (Kind.COUNT_IN, "1"),
+            (Kind.COUNT_OUT, "-1"),
             (Kind.ADJUSTMENT, "1"),
             (Kind.ADJUSTMENT, "-1"),
             (Kind.PLATFORM_ADJUSTMENT, "1"),

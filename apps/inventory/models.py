@@ -155,6 +155,8 @@ class StockMovement(models.Model):
         PLATFORM_ADJUSTMENT = "platform_adjustment", "اصلاح پلتفرم"
         TRANSFER_IN = "transfer_in", "ورود با انتقال"
         TRANSFER_OUT = "transfer_out", "خروج با انتقال"
+        COUNT_IN = "count_in", "ورود با انبارگردانی"
+        COUNT_OUT = "count_out", "خروج با انبارگردانی"
 
     stock_item = models.ForeignKey(
         StockItem,
@@ -202,8 +204,8 @@ class StockMovement(models.Model):
             # Meta cannot see Kind, so the values are written as text here.
             models.CheckConstraint(
                 condition=(
-                    Q(kind__in=["opening", "transfer_in"], change__gt=0)
-                    | Q(kind="transfer_out", change__lt=0)
+                    Q(kind__in=["opening", "transfer_in", "count_in"], change__gt=0)
+                    | Q(kind__in=["transfer_out", "count_out"], change__lt=0)
                     | Q(kind__in=["adjustment", "platform_adjustment"])
                 ),
                 name="stock_movement_change_matches_kind",
@@ -446,3 +448,195 @@ class StockTransferLine(models.Model):
 
     def __str__(self):
         return f"transfer #{self.transfer_id}: {self.variant_id} x {self.quantity_requested}"
+
+
+class Stocktake(models.Model):
+    """A physical count of one warehouse, applied to the ledger when approved.
+
+    full    -> every stock row of the warehouse is copied in when it starts.
+    partial -> only the chosen variants are counted.
+    The ledger changes only on apply: one movement per line that differs.
+    """
+
+    class Kind(models.TextChoices):
+        FULL = "full", "کامل"
+        PARTIAL = "partial", "جزئی"
+
+    class Status(models.TextChoices):
+        COUNTING = "counting", "در حال شمارش"
+        SUBMITTED = "submitted", "ارسال‌شده برای تأیید"
+        APPLIED = "applied", "اعمال‌شده"
+        REJECTED = "rejected", "ردشده"
+        CANCELLED = "cancelled", "لغوشده"
+
+    warehouse = models.ForeignKey(
+        Warehouse,
+        verbose_name="انبار",
+        on_delete=models.PROTECT,
+        related_name="stocktakes",
+    )
+    kind = models.CharField("نوع شمارش", max_length=20, choices=Kind.choices)
+    status = models.CharField(
+        "وضعیت",
+        max_length=20,
+        choices=Status.choices,
+        default=Status.COUNTING,
+        db_index=True,
+    )
+    note = models.CharField("یادداشت", max_length=200, blank=True)
+    rejection_reason = models.CharField("دلیل رد", max_length=200, blank=True)
+
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="ایجادکننده",
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    submitted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="ارسال‌کننده",
+        on_delete=models.PROTECT,
+        related_name="+",
+        null=True,
+        blank=True,
+    )
+    applied_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="اعمال‌کننده",
+        on_delete=models.PROTECT,
+        related_name="+",
+        null=True,
+        blank=True,
+    )
+    rejected_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="ردکننده",
+        on_delete=models.PROTECT,
+        related_name="+",
+        null=True,
+        blank=True,
+    )
+    cancelled_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="لغوکننده",
+        on_delete=models.PROTECT,
+        related_name="+",
+        null=True,
+        blank=True,
+    )
+
+    submitted_at = models.DateTimeField("زمان ارسال", null=True, blank=True)
+    applied_at = models.DateTimeField("زمان اعمال", null=True, blank=True)
+    rejected_at = models.DateTimeField("زمان رد", null=True, blank=True)
+    cancelled_at = models.DateTimeField("زمان لغو", null=True, blank=True)
+    created_at = models.DateTimeField("زمان ساخت", auto_now_add=True, db_index=True)
+    updated_at = models.DateTimeField("زمان ویرایش", auto_now=True)
+
+    class Meta:
+        verbose_name = "انبارگردانی"
+        verbose_name_plural = "انبارگردانی‌ها"
+        ordering = ["-created_at", "-id"]
+        indexes = [
+            models.Index(
+                fields=["warehouse", "-created_at"],
+                name="stk_take_wh_created_idx",
+            ),
+            models.Index(
+                fields=["status", "-created_at"],
+                name="stk_take_status_created_idx",
+            ),
+        ]
+        constraints = [
+            # Meta cannot see Status, so the value is written as text.
+            models.CheckConstraint(
+                condition=~Q(status="rejected") | ~Q(rejection_reason=""),
+                name="stocktake_rejected_needs_reason",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.kind} ({self.status}) #{self.pk}"
+
+
+class StocktakeLine(models.Model):
+    """One variant (of one owner) inside a Stocktake.
+
+    expected_quantity and expected_last_movement are a snapshot taken when
+    the line is created. On apply they show whether the stock moved meanwhile.
+    counted_quantity stays empty until the line is counted; 0 is a real count.
+    """
+
+    stocktake = models.ForeignKey(
+        Stocktake,
+        verbose_name="انبارگردانی",
+        on_delete=models.PROTECT,
+        related_name="lines",
+    )
+    variant = models.ForeignKey(
+        "catalog.ProductVariant",
+        verbose_name="واریانت",
+        on_delete=models.PROTECT,
+        related_name="stocktake_lines",
+    )
+    owner = models.ForeignKey(
+        "stores.Store",
+        verbose_name="مالک کالا",
+        on_delete=models.PROTECT,
+        related_name="stocktake_lines",
+        null=True,
+        blank=True,
+    )
+    expected_quantity = models.DecimalField(
+        "موجودی سیستم", max_digits=12, decimal_places=3
+    )
+    expected_last_movement = models.ForeignKey(
+        StockMovement,
+        verbose_name="آخرین حرکت هنگام شروع",
+        on_delete=models.PROTECT,
+        related_name="+",
+        null=True,
+        blank=True,
+    )
+    counted_quantity = models.DecimalField(
+        "تعداد شمارش‌شده",
+        max_digits=12,
+        decimal_places=3,
+        null=True,
+        blank=True,
+    )
+    note = models.CharField("یادداشت", max_length=200, blank=True)
+
+    class Meta:
+        verbose_name = "ردیف انبارگردانی"
+        verbose_name_plural = "ردیف‌های انبارگردانی"
+        ordering = ["id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["stocktake", "variant", "owner"],
+                condition=Q(owner__isnull=False),
+                name="stocktake_line_unique_owned",
+            ),
+            models.UniqueConstraint(
+                fields=["stocktake", "variant"],
+                condition=Q(owner__isnull=True),
+                name="stocktake_line_unique_platform",
+            ),
+            models.CheckConstraint(
+                condition=Q(expected_quantity__gte=0),
+                name="stocktake_line_expected_non_negative",
+            ),
+            models.CheckConstraint(
+                condition=Q(counted_quantity__isnull=True)
+                | Q(counted_quantity__gte=0),
+                name="stocktake_line_counted_non_negative",
+            ),
+        ]
+
+    @property
+    def discrepancy(self):
+        if self.counted_quantity is None:
+            return None
+        return self.counted_quantity - self.expected_quantity
+
+    def __str__(self):
+        return f"stocktake #{self.stocktake_id}: {self.variant_id}"

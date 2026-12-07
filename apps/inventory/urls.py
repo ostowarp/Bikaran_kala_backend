@@ -10,6 +10,26 @@ from .stock.views import (
     StoreStockListView,
     StoreStockMovementListView,
 )
+from .stocktakes.admin_views import (
+    AdminStocktakeApplyView,
+    AdminStocktakeCancelView,
+    AdminStocktakeCountsView,
+    AdminStocktakeDetailView,
+    AdminStocktakeLineListView,
+    AdminStocktakeListView,
+    AdminStocktakeRejectView,
+    AdminStocktakeSubmitView,
+)
+from .stocktakes.views import (
+    StoreStocktakeApplyView,
+    StoreStocktakeCancelView,
+    StoreStocktakeCountsView,
+    StoreStocktakeDetailView,
+    StoreStocktakeLineListView,
+    StoreStocktakeListCreateView,
+    StoreStocktakeRejectView,
+    StoreStocktakeSubmitView,
+)
 from .transfers.admin_views import (
     AdminTransferApproveView,
     AdminTransferDetailView,
@@ -167,6 +187,46 @@ urlpatterns = [
         name="store-transfer-receive",
     ),
     path(
+        "stores/<int:pk>/stocktakes/",
+        StoreStocktakeListCreateView.as_view(),
+        name="store-stocktake-list-create",
+    ),
+    path(
+        "stores/<int:pk>/stocktakes/<int:stocktake_id>/",
+        StoreStocktakeDetailView.as_view(),
+        name="store-stocktake-detail",
+    ),
+    path(
+        "stores/<int:pk>/stocktakes/<int:stocktake_id>/lines/",
+        StoreStocktakeLineListView.as_view(),
+        name="store-stocktake-lines",
+    ),
+    path(
+        "stores/<int:pk>/stocktakes/<int:stocktake_id>/counts/",
+        StoreStocktakeCountsView.as_view(),
+        name="store-stocktake-counts",
+    ),
+    path(
+        "stores/<int:pk>/stocktakes/<int:stocktake_id>/submit/",
+        StoreStocktakeSubmitView.as_view(),
+        name="store-stocktake-submit",
+    ),
+    path(
+        "stores/<int:pk>/stocktakes/<int:stocktake_id>/cancel/",
+        StoreStocktakeCancelView.as_view(),
+        name="store-stocktake-cancel",
+    ),
+    path(
+        "stores/<int:pk>/stocktakes/<int:stocktake_id>/reject/",
+        StoreStocktakeRejectView.as_view(),
+        name="store-stocktake-reject",
+    ),
+    path(
+        "stores/<int:pk>/stocktakes/<int:stocktake_id>/apply/",
+        StoreStocktakeApplyView.as_view(),
+        name="store-stocktake-apply",
+    ),
+    path(
         "admin/transfers/",
         AdminTransferListCreateView.as_view(),
         name="admin-transfer-list-create",
@@ -195,5 +255,45 @@ urlpatterns = [
         "admin/transfers/<int:transfer_id>/receive/",
         AdminTransferReceiveView.as_view(),
         name="admin-transfer-receive",
+    ),
+    path(
+        "admin/stocktakes/",
+        AdminStocktakeListView.as_view(),
+        name="admin-stocktake-list",
+    ),
+    path(
+        "admin/stocktakes/<int:stocktake_id>/",
+        AdminStocktakeDetailView.as_view(),
+        name="admin-stocktake-detail",
+    ),
+    path(
+        "admin/stocktakes/<int:stocktake_id>/lines/",
+        AdminStocktakeLineListView.as_view(),
+        name="admin-stocktake-lines",
+    ),
+    path(
+        "admin/stocktakes/<int:stocktake_id>/counts/",
+        AdminStocktakeCountsView.as_view(),
+        name="admin-stocktake-counts",
+    ),
+    path(
+        "admin/stocktakes/<int:stocktake_id>/submit/",
+        AdminStocktakeSubmitView.as_view(),
+        name="admin-stocktake-submit",
+    ),
+    path(
+        "admin/stocktakes/<int:stocktake_id>/cancel/",
+        AdminStocktakeCancelView.as_view(),
+        name="admin-stocktake-cancel",
+    ),
+    path(
+        "admin/stocktakes/<int:stocktake_id>/reject/",
+        AdminStocktakeRejectView.as_view(),
+        name="admin-stocktake-reject",
+    ),
+    path(
+        "admin/stocktakes/<int:stocktake_id>/apply/",
+        AdminStocktakeApplyView.as_view(),
+        name="admin-stocktake-apply",
     ),
 ]

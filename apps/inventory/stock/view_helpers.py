@@ -10,9 +10,9 @@ def read_query(serializer_class, request):
     return serializer.validated_data
 
 
-def paginate(request, queryset, serializer_class):
+def paginate(request, queryset, serializer_class, context=None):
     paginator = StandardPagination()
     page = paginator.paginate_queryset(queryset, request)
     return paginator.get_paginated_response(
-        serializer_class(page, many=True).data
+        serializer_class(page, many=True, context=context or {}).data
     )
