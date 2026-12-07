@@ -11,10 +11,14 @@ from .stock.views import (
     StoreStockMovementListView,
 )
 from .stocktakes.admin_views import (
+    AdminStocktakeApplyView,
+    AdminStocktakeCancelView,
     AdminStocktakeCountsView,
     AdminStocktakeDetailView,
     AdminStocktakeLineListView,
     AdminStocktakeListView,
+    AdminStocktakeRejectView,
+    AdminStocktakeSubmitView,
 )
 from .stocktakes.views import (
     StoreStocktakeApplyView,
@@ -271,5 +275,25 @@ urlpatterns = [
         "admin/stocktakes/<int:stocktake_id>/counts/",
         AdminStocktakeCountsView.as_view(),
         name="admin-stocktake-counts",
+    ),
+    path(
+        "admin/stocktakes/<int:stocktake_id>/submit/",
+        AdminStocktakeSubmitView.as_view(),
+        name="admin-stocktake-submit",
+    ),
+    path(
+        "admin/stocktakes/<int:stocktake_id>/cancel/",
+        AdminStocktakeCancelView.as_view(),
+        name="admin-stocktake-cancel",
+    ),
+    path(
+        "admin/stocktakes/<int:stocktake_id>/reject/",
+        AdminStocktakeRejectView.as_view(),
+        name="admin-stocktake-reject",
+    ),
+    path(
+        "admin/stocktakes/<int:stocktake_id>/apply/",
+        AdminStocktakeApplyView.as_view(),
+        name="admin-stocktake-apply",
     ),
 ]
