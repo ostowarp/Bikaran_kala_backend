@@ -7,6 +7,7 @@ from rest_framework.exceptions import ValidationError
 from apps.catalog.models import ProductVariant, StoreProduct
 from apps.core.audit import log_event
 from apps.inventory.models import StockItem, StockMovement
+from apps.inventory.placements.selectors import placed_total
 from apps.inventory.stock import rules
 
 OPENING = "stock.opening"
@@ -126,6 +127,12 @@ def apply_movement(
             _fail("change", "موجودی کافی نیست.")
         if new_quantity > rules.MAX_QUANTITY:
             _fail("change", "موجودی از سقف مجاز بیشتر می‌شود.")
+        if delta < 0 and new_quantity < placed_total(item):
+            _fail(
+                "change",
+                "بخشی از موجودی در محل‌ها چیده شده است. "
+                "اول از محل‌ها بردارید.",
+            )
 
         item.quantity = new_quantity
         item.save(update_fields=["quantity", "updated_at"])
