@@ -4,6 +4,8 @@ from rest_framework.exceptions import ValidationError
 
 from apps.catalog.models import ProductVariant
 from apps.core.audit import log_event
+from apps.inventory.locations import rules as location_rules
+from apps.inventory.locations.services import create_location
 from apps.inventory.models import (
     StockItem,
     StockPlacement,
@@ -157,3 +159,76 @@ def remove_stock(*, actor, store, stock_item, location, quantity):
         rows = _lock_locations(item, location=location)
         _take(item, rows["location"], amount)
         _log(REMOVED, actor, store, item, amount, location_id=location.pk)
+
+
+def _by_code_errors(exc):
+    """Show a location error under the field the client sent."""
+    detail = exc.detail
+    if not isinstance(detail, dict) or "location" not in detail:
+        return exc
+    return ValidationError(
+        {
+            ("location_code" if key == "location" else key): value
+            for key, value in detail.items()
+        }
+    )
+
+
+def place_stock_by_code(
+    *, actor, store, stock_item, code, quantity, create=False,
+    can_create=False,
+):
+    """Place units by location code, optionally creating the location.
+
+    It is one transaction: a failed placement leaves no new empty
+    location behind.
+    """
+    _clean_quantity(stock_item, quantity)
+    try:
+        code = location_rules.clean_code(code)
+        key = location_rules.make_code_key(code)
+    except location_rules.LocationRuleError as exc:
+        _fail("location_code", str(exc))
+
+    with transaction.atomic():
+        warehouse = Warehouse.objects.get(pk=stock_item.warehouse_id)
+        if warehouse.store_id != store.pk:
+            _fail(
+                "stock_item",
+                "این موجودی متعلق به انبار فروشگاه شما نیست.",
+            )
+
+        location = WarehouseLocation.objects.filter(
+            warehouse=warehouse, code_key=key
+        ).first()
+        if location is None:
+            if not create:
+                _fail("location_code", "محل پیدا نشد.")
+            if not can_create:
+                _fail(
+                    "create_if_missing", "برای ساخت محل مجوز لازم است."
+                )
+
+            warehouse = Warehouse.objects.select_for_update().get(
+                pk=warehouse.pk
+            )
+            location = WarehouseLocation.objects.filter(
+                warehouse=warehouse, code_key=key
+            ).first()
+            if location is None:
+                location = create_location(
+                    actor=actor,
+                    warehouse=warehouse,
+                    code=code,
+                )
+
+        try:
+            place_stock(
+                actor=actor,
+                store=store,
+                stock_item=stock_item,
+                location=location,
+                quantity=quantity,
+            )
+        except ValidationError as exc:
+            raise _by_code_errors(exc) from exc
