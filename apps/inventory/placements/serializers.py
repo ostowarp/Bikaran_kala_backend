@@ -44,9 +44,10 @@ def _messages(label):
     }
 
 
-def _location(label):
+def _location(label, required=True):
     return serializers.PrimaryKeyRelatedField(
         queryset=WarehouseLocation.objects.none(),
+        required=required,
         error_messages={
             **_messages(label),
             "does_not_exist": "محل پیدا نشد.",
@@ -72,8 +73,44 @@ class _PlacementBody(StrictSerializer):
 
 
 class PlaceBodySerializer(_PlacementBody):
+    """Name the location by id or by code; a code may create it."""
+
     location_fields = ("location",)
-    location = _location("محل")
+    location = _location("محل", required=False)
+    location_code = serializers.CharField(
+        required=False, error_messages=_messages("کد محل")
+    )
+    create_if_missing = serializers.BooleanField(
+        default=False, error_messages=_messages("ساخت محل")
+    )
+
+    def to_internal_value(self, data):
+        try:
+            return super().to_internal_value(data)
+        except serializers.ValidationError as exc:
+            errors = dict(exc.detail)
+            if hasattr(data, "keys") and not (
+                "location" in data or "location_code" in data
+            ):
+                errors.setdefault("location", ["محل الزامی است."])
+            raise serializers.ValidationError(errors)
+
+    def validate(self, attrs):
+        has_id = "location" in attrs
+        has_code = "location_code" in attrs
+        if not has_id and not has_code:
+            raise serializers.ValidationError(
+                {"location": ["محل الزامی است."]}
+            )
+        if has_id and has_code:
+            raise serializers.ValidationError(
+                {"location": ["فقط یکی از محل یا کد محل را بدهید."]}
+            )
+        if has_id and attrs["create_if_missing"]:
+            raise serializers.ValidationError(
+                {"create_if_missing": ["ساخت محل فقط با کد محل ممکن است."]}
+            )
+        return attrs
 
 
 class MoveBodySerializer(_PlacementBody):

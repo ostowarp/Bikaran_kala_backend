@@ -6,6 +6,8 @@ from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.access.checks import has_store_permission
+
 from apps.access.permissions import get_store_with_permission
 
 from . import selectors, services
@@ -18,6 +20,7 @@ from .serializers import (
 
 VIEW_PERMISSION = "inventory.stock.view"
 ADJUST_PERMISSION = "inventory.stock.adjust"
+MANAGE_PERMISSION = "inventory.warehouse.manage"
 
 
 def _get_item_or_404(store, stock_item_id):
@@ -38,6 +41,38 @@ class StorePlacementListView(APIView):
         item = _get_item_or_404(store, stock_item_id)
         summary = selectors.placement_summary(item)
         return Response(PlacementSummarySerializer(summary).data)
+
+
+def _place(
+    *,
+    actor,
+    store,
+    stock_item,
+    quantity,
+    location=None,
+    location_code=None,
+    create_if_missing=False,
+):
+    if location is not None:
+        return services.place_stock(
+            actor=actor,
+            store=store,
+            stock_item=stock_item,
+            location=location,
+            quantity=quantity,
+        )
+    can_create = create_if_missing and has_store_permission(
+        actor, store, MANAGE_PERMISSION
+    )
+    return services.place_stock_by_code(
+        actor=actor,
+        store=store,
+        stock_item=stock_item,
+        code=location_code,
+        quantity=quantity,
+        create=create_if_missing,
+        can_create=can_create,
+    )
 
 
 def _apply(request, pk, stock_item_id, serializer_class, service):
@@ -67,7 +102,7 @@ class StorePlacementPlaceView(APIView):
     def post(self, request, pk, stock_item_id):
         return _apply(
             request, pk, stock_item_id,
-            PlaceBodySerializer, services.place_stock,
+            PlaceBodySerializer, _place,
         )
 
 
