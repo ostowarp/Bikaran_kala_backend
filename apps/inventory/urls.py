@@ -6,6 +6,7 @@ from .locations.views import (
     StoreLocationDetailView,
     StoreLocationListCreateView,
 )
+from .placements.views import StorePlacementListView
 from .stock.admin_views import (
     AdminStockAdjustView,
     AdminStockListView,
@@ -169,6 +170,11 @@ urlpatterns = [
         "stores/<int:pk>/stock-movements/",
         StoreStockMovementListView.as_view(),
         name="store-stock-movement-list",
+    ),
+    path(
+        "stores/<int:pk>/stock/<int:stock_item_id>/placements/",
+        StorePlacementListView.as_view(),
+        name="store-stock-placement-list",
     ),
     path(
         "admin/stock/",
