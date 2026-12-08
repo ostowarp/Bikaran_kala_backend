@@ -8,6 +8,7 @@ from apps.catalog.models import ProductVariant, StoreProduct
 from apps.core.audit import log_event
 from apps.inventory.models import StockItem, StockMovement
 from apps.inventory.placements.selectors import placed_total
+from apps.inventory.placements.services import take_stock
 from apps.inventory.stock import rules
 
 OPENING = "stock.opening"
@@ -89,10 +90,14 @@ def _create_item(warehouse, variant, owner):
 def apply_movement(
     *, actor, warehouse, variant, owner, kind, change, reason="",
     min_reason=0, first_kind=None, reference_type="", reference_id="",
+    from_locations=False, location=None,
 ):
     """Apply one signed change to a stock row, write the movement and the log.
 
     Returns the created StockMovement.
+    With from_locations, a decrease is also taken out of the placements:
+    from `location` if given, else the unplaced units first, then the
+    smallest places. The movement keeps where it came from.
     """
     if kind not in LOG_ACTIONS:
         raise ValueError(f"Unsupported movement kind: {kind}")
@@ -108,6 +113,10 @@ def apply_movement(
         wrong_out = kind in (KIND_TRANSFER_OUT, KIND_COUNT_OUT) and delta >= 0
         if wrong_in or wrong_out:
             raise ValueError(f"Wrong sign for movement kind: {kind}")
+        if location is not None and not (from_locations and delta < 0):
+            raise ValueError(
+                "A location needs from_locations and a decrease."
+            )
         text = _run("reason", rules.clean_reason, reason, min_length=min_reason)
         _run("warehouse_id", rules.validate_owner_for_warehouse, owner, warehouse)
         if delta > 0:
@@ -127,7 +136,10 @@ def apply_movement(
             _fail("change", "موجودی کافی نیست.")
         if new_quantity > rules.MAX_QUANTITY:
             _fail("change", "موجودی از سقف مجاز بیشتر می‌شود.")
-        if delta < 0 and new_quantity < placed_total(item):
+        sources = {}
+        if delta < 0 and from_locations:
+            sources = take_stock(item, -delta, location)
+        elif delta < 0 and new_quantity < placed_total(item):
             _fail(
                 "change",
                 "بخشی از موجودی در محل‌ها چیده شده است. "
@@ -140,6 +152,7 @@ def apply_movement(
             stock_item=item, kind=used_kind, change=delta,
             quantity_after=new_quantity, reason=text, actor=actor,
             reference_type=reference_type, reference_id=reference_id,
+            placement_sources=sources,
         )
         log_event(
             action=LOG_ACTIONS[used_kind],
@@ -153,6 +166,7 @@ def apply_movement(
                 "owner_store_id": owner.pk if owner else None,
                 "change": str(delta),
                 "quantity_after": str(new_quantity),
+                **({"placement_sources": sources} if sources else {}),
             },
         )
         return movement

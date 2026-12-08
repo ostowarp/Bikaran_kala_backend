@@ -180,6 +180,9 @@ class StockMovement(models.Model):
     )
     reference_type = models.CharField("نوع ارجاع", max_length=100, blank=True)
     reference_id = models.CharField("شناسه ارجاع", max_length=64, blank=True)
+    placement_sources = models.JSONField(
+        "محل‌های برداشت", default=dict, blank=True
+    )
     created_at = models.DateTimeField("زمان ثبت", auto_now_add=True, db_index=True)
 
     objects = StockMovementQuerySet.as_manager()

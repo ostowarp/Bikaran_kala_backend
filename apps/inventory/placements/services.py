@@ -1,4 +1,5 @@
 """Placement services: the only place that writes StockPlacement rows."""
+from decimal import Decimal
 from django.db import transaction
 from rest_framework.exceptions import ValidationError
 
@@ -89,14 +90,14 @@ def _add(item, location, amount):
     row.save(update_fields=["quantity", "updated_at"])
 
 
-def _take(item, location, amount):
+def _take(item, location, amount, field="quantity"):
     row = (
         StockPlacement.objects.select_for_update()
         .filter(stock_item=item, location=location)
         .first()
     )
     if row is None or row.quantity < amount:
-        _fail("quantity", "در این محل به این تعداد موجودی نیست.")
+        _fail(field, "در این محل به این تعداد موجودی نیست.")
     if row.quantity == amount:
         row.delete()
         return
@@ -232,3 +233,49 @@ def place_stock_by_code(
             )
         except ValidationError as exc:
             raise _by_code_errors(exc) from exc
+
+
+def _fmt(value):
+    return f"{value:.3f}"
+
+
+def _source(location, amount):
+    return {
+        "location_id": location.pk,
+        "code": location.code,
+        "quantity": _fmt(amount),
+    }
+
+
+def take_stock(item, amount, location=None):
+    """Take `amount` out of the placements of a locked stock row.
+
+    With a location, all of it comes from there. Without one, the unplaced
+    units go first, then the places with the fewest units (the smaller code
+    first on a tie). Returns where it came from, for the ledger row.
+    """
+    if location is not None:
+        _take(item, location, amount, field="location")
+        return {
+            "unplaced": _fmt(Decimal("0")),
+            "locations": [_source(location, amount)],
+        }
+    free = item.quantity - placed_total(item)
+    from_free = min(amount, free)
+    rest = amount - from_free
+    taken = []
+    if rest > 0:
+        rows = list(
+            StockPlacement.objects.select_for_update(of=("self",))
+            .select_related("location")
+            .filter(stock_item=item)
+            .order_by("quantity", "location__code", "location_id")
+        )
+        for row in rows:
+            part = min(row.quantity, rest)
+            _take(item, row.location, part)
+            taken.append(_source(row.location, part))
+            rest -= part
+            if rest == 0:
+                break
+    return {"unplaced": _fmt(from_free), "locations": taken}
