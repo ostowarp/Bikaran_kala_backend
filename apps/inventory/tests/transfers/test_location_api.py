@@ -170,6 +170,11 @@ class ShipApiTests(ApiBase):
         body = {"lines": [self.row(), self.row(self.b)]}
         self.assert_rejected(self.ship(transfer, body), transfer)
 
+    def test_same_place_twice_is_rejected(self):
+        transfer = self.approved()
+        body = {"lines": [self.row(), self.row()]}
+        self.assert_rejected(self.ship(transfer, body), transfer)
+
     def test_bad_bodies_are_rejected(self):
         transfer = self.approved()
         bodies = (
