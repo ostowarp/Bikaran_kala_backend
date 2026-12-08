@@ -8,6 +8,7 @@ from apps.core.audit import log_event
 from apps.inventory.models import (
     StockItem, StockTransfer, StockTransferLine, Warehouse,
 )
+from apps.inventory.locations import selectors as location_selectors
 from apps.inventory.stock import services as stock_services
 from apps.inventory.transfers import rules
 
@@ -101,12 +102,60 @@ def _locked_lines(transfer):
     )
 
 
-def _move(actor, transfer, warehouse, variant, change, kind):
+def _move(actor, transfer, warehouse, variant, change, kind,
+          from_locations=False, location=None):
     return stock_services.apply_movement(
         actor=actor, warehouse=warehouse, variant=variant,
         owner=transfer.owner, kind=kind, change=change,
         reference_type=REFERENCE_TYPE, reference_id=str(transfer.pk),
+        from_locations=from_locations, location=location,
     )
+
+
+def _pick_locations(warehouse, locations, variant_ids):
+    """locations: {variant_id: location_id}. Returns {variant_id: location}.
+
+    The variant must be one of the transfer lines and the location must be
+    in the source warehouse. A central warehouse has no locations.
+    """
+    if not locations:
+        return {}
+    if warehouse.store_id is None:
+        _fail("lines", "در انبار مرکزی محل انتخاب نمی‌شود.")
+    picked = {}
+    for variant_id, location_id in locations.items():
+        if variant_id not in variant_ids:
+            _fail(
+                "lines", f"کالای {variant_id} جزو ردیف‌های انتقال نیست."
+            )
+        location = location_selectors.get_location(warehouse, location_id)
+        if location is None:
+            _fail(
+                "lines",
+                f"ردیف کالای {variant_id}: محل در انبار مبدأ نیست.",
+            )
+        picked[variant_id] = location
+    return picked
+
+
+def _move_out(actor, transfer, warehouse, variant, quantity, location):
+    """Take one line out of the source warehouse.
+
+    In a seller warehouse it also comes out of the places. A short place
+    is reported under lines, with the variant id.
+    """
+    try:
+        return _move(
+            actor, transfer, warehouse, variant, -quantity,
+            stock_services.KIND_TRANSFER_OUT,
+            from_locations=warehouse.store_id is not None,
+            location=location,
+        )
+    except ValidationError as exc:
+        if "location" not in exc.detail:
+            raise
+        message = exc.detail["location"][0]
+        _fail("lines", f"ردیف کالای {variant.pk}: {message}")
 
 
 def _meta_lines(lines, *fields):
@@ -163,12 +212,16 @@ def _finish(transfer, action, actor, **fields):
 
 def create_instant_transfer(
     *, actor, kind, from_warehouse, to_warehouse, owner, lines, note="",
+    locations=None,
 ):
     """Move goods now: out of the source and into the target in one transaction."""
     if not rules.is_instant_kind(kind):
         raise ValueError(f"Not an instant transfer kind: {kind}")
     text = _validate_header(kind, from_warehouse, to_warehouse, owner, note)
     prepared = _prepare_lines(lines)
+    picked = _pick_locations(
+        from_warehouse, locations, {variant.pk for variant, _q in prepared},
+    )
     with transaction.atomic():
         source = _fresh(from_warehouse)
         target = _fresh(to_warehouse)
@@ -189,8 +242,8 @@ def create_instant_transfer(
         ]
         _lock_rows(owner, [source, target], [line.variant_id for line in created])
         for line in created:
-            _move(actor, transfer, source, line.variant,
-                  -line.quantity_requested, stock_services.KIND_TRANSFER_OUT)
+            _move_out(actor, transfer, source, line.variant,
+                      line.quantity_requested, picked.get(line.variant_id))
             _move(actor, transfer, target, line.variant,
                   line.quantity_requested, stock_services.KIND_TRANSFER_IN)
         _log(COMPLETED, actor, transfer,
@@ -251,16 +304,23 @@ def cancel_transfer(*, actor, transfer):
         return locked
 
 
-def ship_transfer(*, actor, transfer, side):
-    """Take the requested quantities out of the source warehouse."""
+def ship_transfer(*, actor, transfer, side, locations=None):
+    """Take the requested quantities out of the source warehouse.
+
+    locations: {variant_id: location_id}, where to take a line from.
+    """
     with transaction.atomic():
         locked = _begin(transfer, "ship", side)
         lines = _locked_lines(locked)
+        picked = _pick_locations(
+            locked.from_warehouse, locations,
+            {line.variant_id for line in lines},
+        )
         _lock_rows(locked.owner, [locked.from_warehouse],
                    [line.variant_id for line in lines])
         for line in lines:
-            _move(actor, locked, locked.from_warehouse, line.variant,
-                  -line.quantity_requested, stock_services.KIND_TRANSFER_OUT)
+            _move_out(actor, locked, locked.from_warehouse, line.variant,
+                      line.quantity_requested, picked.get(line.variant_id))
             line.quantity_sent = line.quantity_requested
             line.save(update_fields=["quantity_sent"])
         _finish(locked, "ship", actor)
