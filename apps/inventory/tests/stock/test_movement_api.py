@@ -9,7 +9,7 @@ STOCK_VIEW = "inventory.stock.view"
 ROW_FIELDS = {
     "id", "kind", "kind_label", "is_platform", "change", "quantity_after",
     "reason", "warehouse", "variant", "owner_store_id", "actor_id",
-    "created_at",
+    "created_at", "placement_sources",
 }
 
 

@@ -4,6 +4,7 @@ from django.test import TestCase
 from rest_framework.exceptions import ValidationError
 
 from apps.access.factories import make_store
+from apps.core.models import AuditLog
 from apps.inventory.models import (
     StockMovement,
     StockPlacement,
@@ -213,3 +214,26 @@ class TakeOptionsTests(TakeBase):
             self.move(-2, from_locations=False)
         self.assertIn("change", caught.exception.detail)
         self.assert_untouched()
+
+
+class TakeAuditTests(TakeBase):
+    def logs(self):
+        return AuditLog.objects.filter(action=services.TRANSFER_OUT)
+
+    def test_log_keeps_where_it_came_from(self):
+        movement = self.move(-5)
+        log = self.logs().get()
+        self.assertEqual(
+            log.metadata["placement_sources"], self.stored(movement)
+        )
+
+    def test_plain_decrease_logs_no_sources(self):
+        self.move(-1, from_locations=False)
+        self.assertNotIn(
+            "placement_sources", self.logs().get().metadata
+        )
+
+    def test_rejected_take_writes_no_log(self):
+        with self.assertRaises(ValidationError):
+            self.move(-5, location=self.b)
+        self.assertFalse(self.logs().exists())

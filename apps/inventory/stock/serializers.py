@@ -272,6 +272,7 @@ class StockMovementSerializer(serializers.ModelSerializer):
             "variant",
             "owner_store_id",
             "actor_id",
+            "placement_sources",
             "created_at",
         ]
 
