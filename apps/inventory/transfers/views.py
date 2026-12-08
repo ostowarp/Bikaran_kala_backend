@@ -133,8 +133,9 @@ class StoreTransferListCreateView(APIView):
             note=data["note"],
             **extra,
         )
+        fresh = selectors.get_store_transfer(store, transfer.pk)
         return Response(
-            SellerStockTransferSerializer(transfer).data,
+            SellerStockTransferSerializer(fresh).data,
             status=status.HTTP_201_CREATED,
         )
 

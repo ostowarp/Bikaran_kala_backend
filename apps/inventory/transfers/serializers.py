@@ -273,6 +273,19 @@ class TransferLineSerializer(serializers.ModelSerializer):
         ]
 
 
+class SellerTransferLineSerializer(TransferLineSerializer):
+    """Seller view of a line: also shows where the units were taken from."""
+
+    taken_from = serializers.SerializerMethodField()
+
+    class Meta(TransferLineSerializer.Meta):
+        fields = [*TransferLineSerializer.Meta.fields, "taken_from"]
+
+    def get_taken_from(self, line) -> dict | None:
+        """None until shipped, and for a central warehouse (no places)."""
+        return getattr(line, "taken_sources", None) or None
+
+
 class BaseStockTransferSerializer(serializers.ModelSerializer):
     kind_label = serializers.CharField(
         source="get_kind_display",
@@ -333,6 +346,8 @@ class AdminStockTransferSerializer(BaseStockTransferSerializer):
 
 class SellerStockTransferSerializer(BaseStockTransferSerializer):
     """Seller view: a step done by the platform side hides the admin's id."""
+
+    lines = SellerTransferLineSerializer(many=True, read_only=True)
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
