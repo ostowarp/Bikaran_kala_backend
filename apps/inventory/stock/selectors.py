@@ -1,10 +1,19 @@
 """Read-only stock queries. Views must read stock only through these."""
 from decimal import Decimal
 
-from django.db.models import Sum
+from django.db.models import (
+    DecimalField,
+    Exists,
+    F,
+    OuterRef,
+    Subquery,
+    Sum,
+    Value,
+)
+from django.db.models.functions import Coalesce
 
 from apps.access.models import StoreMembership
-from apps.inventory.models import StockItem, StockMovement
+from apps.inventory.models import StockItem, StockMovement, StockPlacement
 
 ZERO = Decimal("0")
 
@@ -25,11 +34,39 @@ def _filter_items(qs, warehouse_id, variant_id, include_zero):
     return qs
 
 
+def _placed():
+    """Units of a stock row that lie in locations, as a subquery."""
+    total = (
+        StockPlacement.objects.filter(stock_item=OuterRef("pk"))
+        .order_by()
+        .values("stock_item")
+        .annotate(total=Sum("quantity"))
+        .values("total")
+    )
+    return Coalesce(
+        Subquery(total),
+        Value(ZERO),
+        output_field=DecimalField(max_digits=15, decimal_places=3),
+    )
+
+
 def list_store_stock(store, *, warehouse_id=None, variant_id=None,
-                     include_zero=False):
-    """Rows owned by the store, in its own and in central warehouses."""
-    return _filter_items(_items().filter(owner=store),
+                     include_zero=False, location_key=None):
+    """Rows owned by the store, in its own and in central warehouses.
+
+    Every row has `placed` and `unplaced`. With `location_key`, only
+    rows that have units in that location are kept.
+    """
+    rows = _filter_items(_items().filter(owner=store),
                          warehouse_id, variant_id, include_zero)
+    if location_key is not None:
+        there = StockPlacement.objects.filter(
+            stock_item=OuterRef("pk"), location__code_key=location_key
+        )
+        rows = rows.filter(Exists(there))
+    return rows.annotate(placed=_placed()).annotate(
+        unplaced=F("quantity") - F("placed")
+    )
 
 
 def list_platform_stock(*, warehouse_id=None, variant_id=None,

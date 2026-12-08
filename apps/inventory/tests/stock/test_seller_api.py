@@ -11,7 +11,7 @@ VIEW = "inventory.stock.view"
 ADJUST = "inventory.stock.adjust"
 ITEM_FIELDS = {
     "id", "warehouse", "variant", "unit", "quantity", "owner_store_id",
-    "updated_at",
+    "updated_at", "placed", "unplaced",
 }
 
 

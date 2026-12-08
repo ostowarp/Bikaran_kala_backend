@@ -4,6 +4,7 @@ from rest_framework import serializers
 
 from apps.catalog.models import ProductVariant, Unit
 from apps.catalog.products.input_serializers import StrictSerializer
+from apps.inventory.locations import rules as location_rules
 from apps.inventory.models import StockItem, StockMovement, Warehouse
 from apps.stores.models import Store
 
@@ -47,6 +48,27 @@ class StockQuerySerializer(serializers.Serializer):
         default=False,
         error_messages=_messages("include_zero"),
     )
+
+
+class SellerStockQuerySerializer(StockQuerySerializer):
+    """The seller list can also filter by a location code."""
+
+    location_code = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        error_messages=_messages("کد محل"),
+    )
+
+    def validate_location_code(self, value):
+        """Return the code key: a-03 and A-3 are the same place."""
+        if not value:
+            raise serializers.ValidationError(
+                "کد محل نمی‌تواند خالی باشد."
+            )
+        try:
+            return location_rules.make_code_key(value)
+        except location_rules.LocationRuleError as exc:
+            raise serializers.ValidationError(str(exc)) from exc
 
 
 class MovementQuerySerializer(serializers.Serializer):
@@ -206,6 +228,20 @@ class StockItemSerializer(serializers.ModelSerializer):
             "owner_store_id",
             "updated_at",
         ]
+
+
+class SellerStockItemSerializer(StockItemSerializer):
+    """The seller list also shows how much of a row lies in locations."""
+
+    placed = serializers.DecimalField(
+        max_digits=15, decimal_places=3, read_only=True
+    )
+    unplaced = serializers.DecimalField(
+        max_digits=15, decimal_places=3, read_only=True
+    )
+
+    class Meta(StockItemSerializer.Meta):
+        fields = [*StockItemSerializer.Meta.fields, "placed", "unplaced"]
 
 
 class StockMovementSerializer(serializers.ModelSerializer):
