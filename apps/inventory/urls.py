@@ -1,5 +1,17 @@
 from django.urls import path
 
+from .locations.views import (
+    StoreLocationActivateView,
+    StoreLocationDeactivateView,
+    StoreLocationDetailView,
+    StoreLocationListCreateView,
+)
+from .placements.views import (
+    StorePlacementListView,
+    StorePlacementMoveView,
+    StorePlacementPlaceView,
+    StorePlacementRemoveView,
+)
 from .stock.admin_views import (
     AdminStockAdjustView,
     AdminStockListView,
@@ -77,6 +89,29 @@ urlpatterns = [
         name="store-warehouse-detail",
     ),
     path(
+        "stores/<int:pk>/warehouses/<int:warehouse_id>/locations/",
+        StoreLocationListCreateView.as_view(),
+        name="store-warehouse-location-list-create",
+    ),
+    path(
+        "stores/<int:pk>/warehouses/<int:warehouse_id>/locations/"
+        "<int:location_id>/",
+        StoreLocationDetailView.as_view(),
+        name="store-warehouse-location-detail",
+    ),
+    path(
+        "stores/<int:pk>/warehouses/<int:warehouse_id>/locations/"
+        "<int:location_id>/activate/",
+        StoreLocationActivateView.as_view(),
+        name="store-warehouse-location-activate",
+    ),
+    path(
+        "stores/<int:pk>/warehouses/<int:warehouse_id>/locations/"
+        "<int:location_id>/deactivate/",
+        StoreLocationDeactivateView.as_view(),
+        name="store-warehouse-location-deactivate",
+    ),
+    path(
         "stores/<int:pk>/warehouses/<int:warehouse_id>/set-default/",
         StoreWarehouseSetDefaultView.as_view(),
         name="store-warehouse-set-default",
@@ -140,6 +175,26 @@ urlpatterns = [
         "stores/<int:pk>/stock-movements/",
         StoreStockMovementListView.as_view(),
         name="store-stock-movement-list",
+    ),
+    path(
+        "stores/<int:pk>/stock/<int:stock_item_id>/placements/",
+        StorePlacementListView.as_view(),
+        name="store-stock-placement-list",
+    ),
+    path(
+        "stores/<int:pk>/stock/<int:stock_item_id>/placements/place/",
+        StorePlacementPlaceView.as_view(),
+        name="store-stock-placement-place",
+    ),
+    path(
+        "stores/<int:pk>/stock/<int:stock_item_id>/placements/move/",
+        StorePlacementMoveView.as_view(),
+        name="store-stock-placement-move",
+    ),
+    path(
+        "stores/<int:pk>/stock/<int:stock_item_id>/placements/remove/",
+        StorePlacementRemoveView.as_view(),
+        name="store-stock-placement-remove",
     ),
     path(
         "admin/stock/",

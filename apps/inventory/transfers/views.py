@@ -19,6 +19,7 @@ from .serializers import (
     StoreTransferCreateSerializer,
     StoreTransferQuerySerializer,
     TransferReceiveSerializer,
+    TransferShipSerializer,
 )
 
 CREATE_PERMISSION = "inventory.transfer.create"
@@ -119,6 +120,9 @@ class StoreTransferListCreateView(APIView):
             if kind == SELLER_INTERNAL
             else services.request_transfer
         )
+        extra = {}
+        if kind == SELLER_INTERNAL:
+            extra["locations"] = serializer.locations()
         transfer = service(
             actor=request.user,
             kind=kind,
@@ -127,9 +131,11 @@ class StoreTransferListCreateView(APIView):
             owner=store,
             lines=data["lines"],
             note=data["note"],
+            **extra,
         )
+        fresh = selectors.get_store_transfer(store, transfer.pk)
         return Response(
-            SellerStockTransferSerializer(transfer).data,
+            SellerStockTransferSerializer(fresh).data,
             status=status.HTTP_201_CREATED,
         )
 
@@ -185,14 +191,20 @@ class StoreTransferShipView(APIView):
     parser_classes = [JSONParser]
 
     @extend_schema(
-        request=EmptyBodySerializer,
+        request=TransferShipSerializer,
         responses={200: SellerStockTransferSerializer},
     )
     def post(self, request, pk, transfer_id):
         store, transfer = _get_transfer(request, pk, transfer_id)
-        EmptyBodySerializer(data=request.data).is_valid(raise_exception=True)
+        serializer = TransferShipSerializer(
+            data=request.data, context={"store": store}
+        )
+        serializer.is_valid(raise_exception=True)
         services.ship_transfer(
-            actor=request.user, transfer=transfer, side=rules.SELLER
+            actor=request.user,
+            transfer=transfer,
+            side=rules.SELLER,
+            locations=serializer.locations(),
         )
         return _respond(store, transfer)
 

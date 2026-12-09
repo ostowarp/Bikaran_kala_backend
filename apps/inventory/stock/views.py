@@ -11,10 +11,10 @@ from apps.access.permissions import get_store_with_permission
 from . import selectors, services
 from .serializers import (
     MovementQuerySerializer,
+    SellerStockItemSerializer,
     SellerStockMovementSerializer,
+    SellerStockQuerySerializer,
     StockAdjustSerializer,
-    StockItemSerializer,
-    StockQuerySerializer,
 )
 from .view_helpers import paginate, read_query
 
@@ -29,19 +29,20 @@ class StoreStockListView(APIView):
     parser_classes = [JSONParser]
 
     @extend_schema(
-        parameters=[StockQuerySerializer],
-        responses={200: StockItemSerializer(many=True)},
+        parameters=[SellerStockQuerySerializer],
+        responses={200: SellerStockItemSerializer(many=True)},
     )
     def get(self, request, pk):
         store = get_store_with_permission(request.user, pk, VIEW_PERMISSION)
-        query = read_query(StockQuerySerializer, request)
+        query = read_query(SellerStockQuerySerializer, request)
         items = selectors.list_store_stock(
             store,
             warehouse_id=query.get("warehouse_id"),
             variant_id=query.get("variant_id"),
             include_zero=query.get("include_zero", False),
+            location_key=query.get("location_code"),
         )
-        return paginate(request, items, StockItemSerializer)
+        return paginate(request, items, SellerStockItemSerializer)
 
 
 class StoreStockAdjustView(APIView):

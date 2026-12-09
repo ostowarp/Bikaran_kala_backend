@@ -2,6 +2,8 @@ from django.conf import settings
 from django.db import models
 from django.db.models import F, Q
 
+from apps.inventory.locations import rules
+
 
 class Warehouse(models.Model):
     """A place where goods are kept.
@@ -178,6 +180,9 @@ class StockMovement(models.Model):
     )
     reference_type = models.CharField("نوع ارجاع", max_length=100, blank=True)
     reference_id = models.CharField("شناسه ارجاع", max_length=64, blank=True)
+    placement_sources = models.JSONField(
+        "محل‌های برداشت", default=dict, blank=True
+    )
     created_at = models.DateTimeField("زمان ثبت", auto_now_add=True, db_index=True)
 
     objects = StockMovementQuerySet.as_manager()
@@ -640,3 +645,99 @@ class StocktakeLine(models.Model):
 
     def __str__(self):
         return f"stocktake #{self.stocktake_id}: {self.variant_id}"
+
+
+class WarehouseLocation(models.Model):
+    """A named spot inside one warehouse, such as shelf A-03-2-B.
+
+    code is stored as the user wrote it (trimmed, upper case).
+    code_key is the same code without leading zeros in numeric parts, so
+    A-03 and A-3 are the same spot. It is used for uniqueness and search.
+    Both are built in save() when the row is created. code never changes
+    afterwards; the service layer enforces that rule.
+    """
+
+    warehouse = models.ForeignKey(
+        Warehouse,
+        verbose_name="انبار",
+        on_delete=models.PROTECT,
+        related_name="locations",
+    )
+    code = models.CharField("کد محل", max_length=32)
+    code_key = models.CharField("کلید کد", max_length=32, editable=False)
+    name = models.CharField("نام", max_length=100, blank=True)
+    is_active = models.BooleanField("فعال", default=True)
+    created_at = models.DateTimeField("زمان ساخت", auto_now_add=True)
+    updated_at = models.DateTimeField("زمان ویرایش", auto_now=True)
+
+    class Meta:
+        verbose_name = "محل در انبار"
+        verbose_name_plural = "محل‌های انبار"
+        ordering = ["warehouse_id", "code", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["warehouse", "code_key"],
+                name="warehouse_location_unique_key",
+            ),
+            models.CheckConstraint(
+                condition=~Q(code_key=""),
+                name="warehouse_location_key_not_empty",
+            ),
+        ]
+
+    def save(self, *args, **kwargs):
+        if self._state.adding:
+            self.code = rules.clean_code(self.code)
+            self.code_key = rules.make_code_key(self.code)
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return self.code
+
+
+class StockPlacement(models.Model):
+    """How many units of one stock row lie in one location.
+
+    The location must belong to the same warehouse as the stock row.
+    The sum of the placements of a stock row never exceeds its quantity;
+    the rest is "without location". A database rule cannot see across
+    tables, so the service layer enforces both rules under a lock.
+    A row with zero quantity is deleted. The movement ledger is not
+    touched, because the total quantity does not change.
+    """
+
+    stock_item = models.ForeignKey(
+        StockItem,
+        verbose_name="موجودی",
+        on_delete=models.PROTECT,
+        related_name="placements",
+    )
+    location = models.ForeignKey(
+        WarehouseLocation,
+        verbose_name="محل",
+        on_delete=models.PROTECT,
+        related_name="placements",
+    )
+    quantity = models.DecimalField(
+        "تعداد", max_digits=12, decimal_places=3
+    )
+    created_at = models.DateTimeField("زمان ساخت", auto_now_add=True)
+    updated_at = models.DateTimeField("زمان ویرایش", auto_now=True)
+
+    class Meta:
+        verbose_name = "جایگیری موجودی"
+        verbose_name_plural = "جایگیری‌های موجودی"
+        ordering = ["stock_item_id", "location_id", "id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(quantity__gt=0),
+                name="stock_placement_quantity_positive",
+            ),
+            models.UniqueConstraint(
+                fields=["stock_item", "location"],
+                name="stock_placement_unique_location",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.stock_item_id} @ {self.location_id}: {self.quantity}"

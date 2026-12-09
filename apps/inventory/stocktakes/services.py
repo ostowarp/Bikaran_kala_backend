@@ -271,6 +271,7 @@ def apply_stocktake(*, actor, stocktake):
 
     A line that differs makes one count_in or count_out movement. A line that
     matches makes none. If the stock moved after the snapshot, nothing is applied.
+    In a seller warehouse a decrease also comes out of the places.
     """
     with transaction.atomic():
         locked = _begin(stocktake, STATUS.APPLIED)
@@ -306,6 +307,7 @@ def apply_stocktake(*, actor, stocktake):
                 "انبارگردانی را لغو و برای همین کالاها دوباره شروع کنید.",
             )
         changed = []
+        from_places = warehouse.store_id is not None
         for line in lines:
             if line.counted_quantity is None:
                 raise ValueError("A submitted stocktake has an uncounted line.")
@@ -320,6 +322,7 @@ def apply_stocktake(*, actor, stocktake):
                 actor=actor, warehouse=warehouse, variant=line.variant,
                 owner=line.owner, kind=kind, change=delta, reason=line.note,
                 reference_type=REFERENCE_TYPE, reference_id=str(locked.pk),
+                from_locations=from_places,
             )
             changed.append({
                 "line_id": line.pk,
