@@ -201,3 +201,21 @@ class CustomerActivateView(PartyActiveView):
 class CustomerDeactivateView(PartyActiveView):
     role = selectors.ROLE_CUSTOMER
     is_active = False
+
+
+class SupplierListCreateView(PartyListCreateView):
+    role = selectors.ROLE_SUPPLIER
+
+
+class SupplierDetailView(PartyDetailView):
+    role = selectors.ROLE_SUPPLIER
+
+
+class SupplierActivateView(PartyActiveView):
+    role = selectors.ROLE_SUPPLIER
+    is_active = True
+
+
+class SupplierDeactivateView(PartyActiveView):
+    role = selectors.ROLE_SUPPLIER
+    is_active = False

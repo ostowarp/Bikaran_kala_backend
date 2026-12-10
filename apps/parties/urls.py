@@ -5,6 +5,10 @@ from .views import (
     CustomerDeactivateView,
     CustomerDetailView,
     CustomerListCreateView,
+    SupplierActivateView,
+    SupplierDeactivateView,
+    SupplierDetailView,
+    SupplierListCreateView,
 )
 
 urlpatterns = [
@@ -27,5 +31,25 @@ urlpatterns = [
         "stores/<int:pk>/customers/<int:party_id>/deactivate/",
         CustomerDeactivateView.as_view(),
         name="store-customer-deactivate",
+    ),
+    path(
+        "stores/<int:pk>/suppliers/",
+        SupplierListCreateView.as_view(),
+        name="store-supplier-list-create",
+    ),
+    path(
+        "stores/<int:pk>/suppliers/<int:party_id>/",
+        SupplierDetailView.as_view(),
+        name="store-supplier-detail",
+    ),
+    path(
+        "stores/<int:pk>/suppliers/<int:party_id>/activate/",
+        SupplierActivateView.as_view(),
+        name="store-supplier-activate",
+    ),
+    path(
+        "stores/<int:pk>/suppliers/<int:party_id>/deactivate/",
+        SupplierDeactivateView.as_view(),
+        name="store-supplier-deactivate",
     ),
 ]
