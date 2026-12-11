@@ -41,6 +41,7 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "django.contrib.postgres",
     "rest_framework_simplejwt.token_blacklist",
     "rest_framework",
     "corsheaders",
@@ -51,6 +52,7 @@ INSTALLED_APPS = [
     "apps.stores",
     "apps.access",
     "apps.invitations",
+    "apps.parties",
 
     # catalog and category
     "apps.catalog",
