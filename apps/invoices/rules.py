@@ -41,6 +41,7 @@ DECIMAL_PLACES_QTY = 3
 DECIMAL_PLACES_PERCENT = 2
 MAX_QUANTITY = Decimal("999999999.999")
 MAX_UNIT_PRICE = Decimal("99999999999999")
+MAX_LINE_AMOUNT = Decimal("1000000000000000")
 MAX_TAX_PERCENT = Decimal("100.00")
 
 _SPACES = re.compile(r"\s+")
@@ -260,6 +261,8 @@ def calculate_line_amounts(
     qty = clean_quantity(quantity, allows_decimal=allows_decimal)
     price = clean_unit_price(unit_price)
     base = round_rial(qty * price)
+    if base > MAX_LINE_AMOUNT:
+        raise InvoiceRuleError("مبلغ ردیف بیش از حد مجاز است.")
     discount = clean_discount_amount(discount_amount, max_allowed=base)
     tax_pct = clean_tax_percent(tax_percent)
     net_after_discount = base - discount
@@ -299,6 +302,7 @@ def validate_invoice_header(
     warehouse_store_id,
     party_id=None,
     buyer_id=None,
+    buyer_name=None,
 ):
     """Validate consistency of invoice header fields."""
     if kind not in ALL_KINDS:
@@ -319,6 +323,14 @@ def validate_invoice_header(
             raise InvoiceRuleError(
                 "طرف‌حساب فاکتور آنلاین نباید از جدول مشتریان فروشگاه باشد."
             )
+        if buyer_id is None:
+            raise InvoiceRuleError(
+                "خریدار فاکتور آنلاین الزامی است."
+            )
+        if not (buyer_name or "").strip():
+            raise InvoiceRuleError(
+                "نام خریدار فاکتور آنلاین الزامی است."
+            )
     else:
         if issuer_type != ISSUER_STORE:
             raise InvoiceRuleError(
@@ -326,6 +338,10 @@ def validate_invoice_header(
             )
         if store_id is None:
             raise InvoiceRuleError("فروشگاه صادرکننده الزامی است.")
+        if buyer_name:
+            raise InvoiceRuleError(
+                "نام خریدار فقط در فاکتورهای آنلاین مجاز است."
+            )
         if buyer_id is not None:
             raise InvoiceRuleError(
                 "خریدار آنلاین فقط در فاکتورهای آنلاین مجاز است."

@@ -104,7 +104,48 @@ class TestInvoiceHeaderValidation(unittest.TestCase):
             warehouse_store_id=1,
             party_id=None,
             buyer_id=42,
+            buyer_name="Ali Rezaei",
         )
+
+    def test_online_without_buyer_raises(self):
+        with self.assertRaises(rules.InvoiceRuleError):
+            rules.validate_invoice_header(
+                kind=rules.KIND_ONLINE,
+                issuer_type=rules.ISSUER_PLATFORM,
+                store_id=None,
+                warehouse_store_id=1,
+                buyer_name="Ali Rezaei",
+            )
+
+    def test_online_without_buyer_name_raises(self):
+        for name in (None, "", "   "):
+            with self.subTest(name=name):
+                with self.assertRaises(rules.InvoiceRuleError):
+                    rules.validate_invoice_header(
+                        kind=rules.KIND_ONLINE,
+                        issuer_type=rules.ISSUER_PLATFORM,
+                        store_id=None,
+                        warehouse_store_id=1,
+                        buyer_id=42,
+                        buyer_name=name,
+                    )
+
+    def test_store_invoice_with_buyer_name_raises(self):
+        kinds = (
+            rules.KIND_PURCHASE,
+            rules.KIND_SALE,
+            rules.KIND_POS,
+        )
+        for kind in kinds:
+            with self.subTest(kind=kind):
+                with self.assertRaises(rules.InvoiceRuleError):
+                    rules.validate_invoice_header(
+                        kind=kind,
+                        issuer_type=rules.ISSUER_STORE,
+                        store_id=5,
+                        warehouse_store_id=5,
+                        buyer_name="Ali",
+                    )
 
     def test_online_invoice_with_store_issuer_raises(self):
         with self.assertRaises(rules.InvoiceRuleError):
