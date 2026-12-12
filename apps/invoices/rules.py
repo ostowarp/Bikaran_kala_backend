@@ -77,6 +77,9 @@ _DEFAULT_PLATFORM_CONFIG = {
         "show_seller_store_column": True,
         "show_tax": True,
         "show_order_note": True,
+        "show_line_image": False,
+        "show_line_barcode": False,
+        "show_line_sku": False,
         "footer_text": "",
         "copies": ["buyer"],
     }
@@ -152,6 +155,9 @@ def validate_platform_print_config(config):
         "show_seller_store_column",
         "show_tax",
         "show_order_note",
+        "show_line_image",
+        "show_line_barcode",
+        "show_line_sku",
     ):
         if not isinstance(inv.get(key), bool):
             raise InvoiceRuleError(f"گزینه {key} باید بولی باشد.")
