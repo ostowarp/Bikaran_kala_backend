@@ -447,3 +447,35 @@ def validate_receiver(
             max_length=MAX_POSTAL_CODE_LENGTH,
         ),
     }
+
+
+def clean_platform_profile(
+    *, name, address="", phone="", postal_code="", economic_code=""
+):
+    """Clean the identity of the platform. Only the name is required.
+
+    The result uses the column names of PlatformProfile, so it can be
+    passed to update_or_create(defaults=...) as it is.
+    """
+    return {
+        "name": clean_text(
+            name,
+            label="نام پلتفرم",
+            max_length=MAX_NAME_LENGTH,
+            required=True,
+        ),
+        "address": clean_text(
+            address, label="آدرس", max_length=MAX_ADDRESS_LENGTH
+        ),
+        "phone": clean_text(
+            phone, label="تلفن", max_length=MAX_PHONE_LENGTH
+        ),
+        "postal_code": clean_text(
+            postal_code, label="کد پستی", max_length=MAX_POSTAL_CODE_LENGTH
+        ),
+        "economic_code": clean_text(
+            economic_code,
+            label="کد اقتصادی",
+            max_length=MAX_ECONOMIC_CODE_LENGTH,
+        ),
+    }
