@@ -306,6 +306,7 @@ class InvoiceLine(models.Model):
     product_name = models.CharField(max_length=255)
     variant_name = models.CharField(max_length=255, blank=True)
     sku = models.CharField(max_length=64, blank=True)
+    barcode = models.CharField(max_length=14, blank=True)
     unit_name = models.CharField(max_length=100, blank=True)
     seller_store_name = models.CharField(
         max_length=rules.MAX_NAME_LENGTH, blank=True
