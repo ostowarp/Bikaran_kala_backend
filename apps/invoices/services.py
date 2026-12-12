@@ -5,7 +5,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
-from apps.catalog.models import ProductVariant, StoreProduct
+from apps.catalog.models import ProductVariant, StoreProduct, VariantBarcode
 from apps.core.audit import log_event
 from apps.pricing.models import StorePricingSettings
 from apps.pricing.taxes.selectors import (
@@ -270,6 +270,14 @@ def _read_lines(lines, online):
     return entries, errors
 
 
+def _load_barcodes(variant_ids):
+    """Read the primary barcode code of each variant in 1 query."""
+    links = VariantBarcode.objects.filter(
+        variant_id__in=variant_ids, is_primary=True
+    ).values_list("variant_id", "barcode__code")
+    return dict(links)
+
+
 def _load_sources(entries, sellers):
     """Read variants, store products and pricing settings in 3 queries."""
     variant_ids = {entry["variant"].pk for entry in entries}
@@ -321,7 +329,10 @@ def _tax_percent(store_product, seller, configs, channel, at, cache):
     return cache[tax_class.pk]
 
 
-def _make_line(entry, seller, variant, store_product, percent, include_tax):
+def _make_line(
+    entry, seller, variant, store_product, percent, include_tax,
+    barcode="",
+):
     unit = variant.product.unit
     allows_decimal = False if unit is None else unit.allows_decimal
     quantity = rules.clean_quantity(
@@ -343,6 +354,7 @@ def _make_line(entry, seller, variant, store_product, percent, include_tax):
         product_name=variant.product.name,
         variant_name=variant.name,
         sku="" if store_product is None else store_product.sku,
+        barcode=barcode,
         unit_name="" if unit is None else unit.name,
         seller_store_name="" if seller is None else seller.name,
         quantity=quantity,
@@ -365,6 +377,9 @@ def _build_lines(*, kind, store, lines, at, prices_include_tax):
     else:
         sellers = {store.pk}
     variants, products, configs = _load_sources(entries, sellers)
+    barcodes = _load_barcodes(
+        {entry["variant"].pk for entry in entries}
+    )
     if online:
         include_tax = bool(prices_include_tax)
     else:
@@ -386,6 +401,7 @@ def _build_lines(*, kind, store, lines, at, prices_include_tax):
                 _make_line(
                     entry, seller, variant, store_product, percent,
                     include_tax,
+                    barcode=barcodes.get(variant.pk, ""),
                 )
             )
         except rules.InvoiceRuleError as exc:
