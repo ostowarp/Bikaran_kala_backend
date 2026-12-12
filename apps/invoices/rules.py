@@ -40,6 +40,7 @@ TITLE_MAX_LENGTH = 100
 FOOTER_MAX_LENGTH = 500
 HEX_COLOR_REGEX = r"^#[0-9a-fA-F]{6}$"
 INVOICE_PAPER_SIZES = ("a4", "a5")
+COPY_CHOICES = ("platform", "seller", "buyer")
 
 DECIMAL_PLACES_QTY = 3
 DECIMAL_PLACES_PERCENT = 2
@@ -77,6 +78,7 @@ _DEFAULT_PLATFORM_CONFIG = {
         "show_tax": True,
         "show_order_note": True,
         "footer_text": "",
+        "copies": ["buyer"],
     }
 }
 
@@ -98,6 +100,16 @@ def merge_platform_defaults(data):
     if "invoice" in incoming and isinstance(incoming["invoice"], dict):
         base["invoice"].update(incoming["invoice"])
     return base
+
+
+def _check_copies(value):
+    if not isinstance(value, list) or not value:
+        raise InvoiceRuleError("حداقل یک نسخه برای چاپ لازم است.")
+    for item in value:
+        if item not in COPY_CHOICES:
+            raise InvoiceRuleError("نسخه چاپی نامعتبر است.")
+    if len(set(value)) != len(value):
+        raise InvoiceRuleError("نسخه چاپی تکراری است.")
 
 
 def validate_platform_print_config(config):
@@ -143,6 +155,13 @@ def validate_platform_print_config(config):
     ):
         if not isinstance(inv.get(key), bool):
             raise InvoiceRuleError(f"گزینه {key} باید بولی باشد.")
+    allowed = _DEFAULT_PLATFORM_CONFIG["invoice"]
+    unknown = sorted(set(inv) - set(allowed))
+    if unknown:
+        raise InvoiceRuleError(
+            "کلید ناشناخته در تنظیمات چاپ: " + ", ".join(unknown)
+        )
+    _check_copies(inv.get("copies"))
     return merged
 
 
