@@ -117,18 +117,17 @@ class TestInvoiceHeaderValidation(unittest.TestCase):
                 buyer_name="Ali Rezaei",
             )
 
-    def test_online_without_buyer_name_raises(self):
+    def test_online_without_buyer_name_is_valid(self):
         for name in (None, "", "   "):
             with self.subTest(name=name):
-                with self.assertRaises(rules.InvoiceRuleError):
-                    rules.validate_invoice_header(
-                        kind=rules.KIND_ONLINE,
-                        issuer_type=rules.ISSUER_PLATFORM,
-                        store_id=None,
-                        warehouse_store_id=1,
-                        buyer_id=42,
-                        buyer_name=name,
-                    )
+                rules.validate_invoice_header(
+                    kind=rules.KIND_ONLINE,
+                    issuer_type=rules.ISSUER_PLATFORM,
+                    store_id=None,
+                    warehouse_store_id=1,
+                    buyer_id=42,
+                    buyer_name=name,
+                )
 
     def test_store_invoice_with_buyer_name_raises(self):
         kinds = (
@@ -146,6 +145,32 @@ class TestInvoiceHeaderValidation(unittest.TestCase):
                         warehouse_store_id=5,
                         buyer_name="Ali",
                     )
+
+    def test_store_invoice_with_online_only_fields_raises(self):
+        for field in (
+            "buyer_phone",
+            "shipping_method",
+            "payment_method",
+        ):
+            with self.subTest(field=field):
+                with self.assertRaises(rules.InvoiceRuleError):
+                    rules.validate_invoice_header(
+                        kind=rules.KIND_SALE,
+                        issuer_type=rules.ISSUER_STORE,
+                        store_id=5,
+                        warehouse_store_id=5,
+                        **{field: "x"},
+                    )
+
+    def test_pos_with_party_raises(self):
+        with self.assertRaises(rules.InvoiceRuleError):
+            rules.validate_invoice_header(
+                kind=rules.KIND_POS,
+                issuer_type=rules.ISSUER_STORE,
+                store_id=5,
+                warehouse_store_id=5,
+                party_id=10,
+            )
 
     def test_online_invoice_with_store_issuer_raises(self):
         with self.assertRaises(rules.InvoiceRuleError):

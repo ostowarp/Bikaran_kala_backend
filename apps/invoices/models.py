@@ -103,7 +103,17 @@ class Invoice(models.Model):
     )
     # Frozen copy of the buyer name (online only, from the account).
     buyer_name = models.CharField(
-        max_length=rules.MAX_NAME_LENGTH, blank=True
+        max_length=rules.MAX_BUYER_NAME_LENGTH, blank=True
+    )
+    buyer_phone = models.CharField(
+        max_length=rules.MAX_PHONE_LENGTH, blank=True
+    )
+    # Labels only: payment and shipment details live elsewhere.
+    shipping_method = models.CharField(
+        max_length=rules.MAX_METHOD_LENGTH, blank=True
+    )
+    payment_method = models.CharField(
+        max_length=rules.MAX_METHOD_LENGTH, blank=True
     )
     delivery_province = models.CharField(
         max_length=rules.MAX_PROVINCE_CITY_LENGTH, blank=True
@@ -184,19 +194,34 @@ class Invoice(models.Model):
             ),
             models.CheckConstraint(
                 condition=(
-                    ~Q(kind=rules.KIND_ONLINE)
-                    | (
-                        Q(buyer__isnull=False)
-                        & ~Q(buyer_name="")
-                    )
+                    ~Q(kind=rules.KIND_ONLINE) | Q(buyer__isnull=False)
                 ),
                 name="invoice_online_requires_buyer",
             ),
             models.CheckConstraint(
                 condition=(
-                    Q(kind=rules.KIND_ONLINE) | Q(buyer_name="")
+                    Q(kind=rules.KIND_ONLINE)
+                    | Q(
+                        buyer_name="",
+                        buyer_phone="",
+                        shipping_method="",
+                        payment_method="",
+                    )
                 ),
-                name="invoice_buyer_name_only_online",
+                name="invoice_online_fields_only_online",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    ~Q(kind=rules.KIND_ONLINE)
+                    | (
+                        ~Q(counterparty_name="")
+                        & ~Q(counterparty_phone="")
+                        & ~Q(delivery_province="")
+                        & ~Q(delivery_city="")
+                        & ~Q(delivery_address="")
+                    )
+                ),
+                name="invoice_online_requires_receiver",
             ),
             models.CheckConstraint(
                 condition=Q(number__gte=1),

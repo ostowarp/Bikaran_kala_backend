@@ -29,6 +29,8 @@ MAX_ADDRESS_LENGTH = 500
 MAX_POSTAL_CODE_LENGTH = 10
 MAX_ECONOMIC_CODE_LENGTH = 20
 MAX_PROVINCE_CITY_LENGTH = 100
+MAX_BUYER_NAME_LENGTH = 2 * MAX_NAME_LENGTH + 1
+MAX_METHOD_LENGTH = 100
 MAX_LINES_PER_INVOICE = 500
 
 MAX_CONFIG_BYTES = 20 * 1024
@@ -303,6 +305,9 @@ def validate_invoice_header(
     party_id=None,
     buyer_id=None,
     buyer_name=None,
+    buyer_phone=None,
+    shipping_method=None,
+    payment_method=None,
 ):
     """Validate consistency of invoice header fields."""
     if kind not in ALL_KINDS:
@@ -327,10 +332,6 @@ def validate_invoice_header(
             raise InvoiceRuleError(
                 "خریدار فاکتور آنلاین الزامی است."
             )
-        if not (buyer_name or "").strip():
-            raise InvoiceRuleError(
-                "نام خریدار فاکتور آنلاین الزامی است."
-            )
     else:
         if issuer_type != ISSUER_STORE:
             raise InvoiceRuleError(
@@ -338,14 +339,18 @@ def validate_invoice_header(
             )
         if store_id is None:
             raise InvoiceRuleError("فروشگاه صادرکننده الزامی است.")
-        if buyer_name:
+        if buyer_name or buyer_phone or shipping_method or payment_method:
             raise InvoiceRuleError(
-                "نام خریدار فقط در فاکتورهای آنلاین مجاز است."
+                "اطلاعات خریدار، روش ارسال و روش پرداخت "
+                "فقط در فاکتورهای آنلاین مجاز است."
             )
         if buyer_id is not None:
             raise InvoiceRuleError(
                 "خریدار آنلاین فقط در فاکتورهای آنلاین مجاز است."
             )
+
+    if kind == KIND_POS and party_id is not None:
+        raise InvoiceRuleError("فروش صندوق طرف‌حساب ندارد.")
 
     if kind == KIND_PURCHASE:
         if warehouse_store_id not in (None, store_id):

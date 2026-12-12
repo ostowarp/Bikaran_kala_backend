@@ -60,6 +60,11 @@ class InvoiceModelTests(InvoiceModelBase):
             "warehouse": self.central,
             "buyer": self.user,
             "buyer_name": "Ali Rezaei",
+            "counterparty_name": "Maryam",
+            "counterparty_phone": "09121234567",
+            "delivery_province": "Tehran",
+            "delivery_city": "Tehran",
+            "delivery_address": "Valiasr St",
         }
         values.update(extra)
         return values
@@ -92,6 +97,9 @@ class InvoiceModelTests(InvoiceModelBase):
             "counterparty_name",
             "counterparty_phone",
             "buyer_name",
+            "buyer_phone",
+            "shipping_method",
+            "payment_method",
             "delivery_province",
             "delivery_city",
             "delivery_address",
@@ -138,8 +146,55 @@ class InvoiceModelTests(InvoiceModelBase):
     def test_online_without_buyer_rejected(self):
         self.assert_rejected(**self.online(buyer=None))
 
-    def test_online_without_buyer_name_rejected(self):
-        self.assert_rejected(**self.online(buyer_name=""))
+    def test_online_without_buyer_name_allowed(self):
+        invoice = self.build(**self.online(buyer_name=""))
+        self.assertEqual(invoice.buyer_name, "")
+
+    def test_online_requires_receiver_fields(self):
+        for field in (
+            "counterparty_name",
+            "counterparty_phone",
+            "delivery_province",
+            "delivery_city",
+            "delivery_address",
+        ):
+            with self.subTest(field=field):
+                self.assert_rejected(**self.online(**{field: ""}))
+
+    def test_online_postal_code_optional(self):
+        self.build(**self.online(delivery_postal_code=""))
+
+    def test_online_phone_and_methods_optional(self):
+        invoice = self.build(
+            **self.online(
+                buyer_phone="",
+                shipping_method="",
+                payment_method="",
+            )
+        )
+        self.assertEqual(invoice.shipping_method, "")
+
+    def test_online_keeps_methods(self):
+        invoice = self.build(
+            **self.online(
+                buyer_phone="09121234567",
+                shipping_method="Courier",
+                payment_method="Online",
+            )
+        )
+        invoice.refresh_from_db()
+        self.assertEqual(invoice.buyer_phone, "09121234567")
+        self.assertEqual(invoice.shipping_method, "Courier")
+        self.assertEqual(invoice.payment_method, "Online")
+
+    def test_online_fields_rejected_on_store_kind(self):
+        for field in (
+            "buyer_phone",
+            "shipping_method",
+            "payment_method",
+        ):
+            with self.subTest(field=field):
+                self.assert_rejected(**{field: "x"})
 
     def test_online_keeps_buyer_name_copy(self):
         invoice = self.build(**self.online())
