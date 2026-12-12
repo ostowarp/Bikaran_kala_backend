@@ -7,6 +7,8 @@ import json
 import re
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
+from apps.accounts.identifiers import normalize_phone_number
+
 KIND_PURCHASE = "purchase"
 KIND_SALE = "sale"
 KIND_POS = "pos"
@@ -362,3 +364,61 @@ def validate_invoice_header(
             raise InvoiceRuleError(
                 "فروش حضوری فقط از انبار متعلق به همان فروشگاه مجاز است."
             )
+
+
+_MOBILE_RE = re.compile(r"09[0-9]{9}")
+
+
+def _clean_mobile(value, *, label):
+    """Return a mobile number as 09xxxxxxxxx or raise InvoiceRuleError."""
+    mobile = normalize_phone_number(str(value or ""))
+    if not _MOBILE_RE.fullmatch(mobile):
+        raise InvoiceRuleError(
+            f"{label} باید یک شماره موبایل معتبر باشد، مانند 09121234567."
+        )
+    return mobile
+
+
+def validate_receiver(
+    *, name, phone, province, city, address, postal_code=None
+):
+    """Clean the receiver of an online invoice.
+
+    The result uses the column names of Invoice, so it can be passed to
+    Invoice(...) as it is. Only the postal code may be empty. The phone
+    must be an Iranian mobile number and is stored as 09xxxxxxxxx.
+    """
+    return {
+        "counterparty_name": clean_text(
+            name,
+            label="نام تحویل‌گیرنده",
+            max_length=MAX_NAME_LENGTH,
+            required=True,
+        ),
+        "counterparty_phone": _clean_mobile(
+            phone, label="شماره تماس تحویل‌گیرنده"
+        ),
+        "delivery_province": clean_text(
+            province,
+            label="استان",
+            max_length=MAX_PROVINCE_CITY_LENGTH,
+            required=True,
+        ),
+        "delivery_city": clean_text(
+            city,
+            label="شهر",
+            max_length=MAX_PROVINCE_CITY_LENGTH,
+            required=True,
+        ),
+        "delivery_address": clean_text(
+            address,
+            label="آدرس",
+            max_length=MAX_ADDRESS_LENGTH,
+            required=True,
+        ),
+        "delivery_postal_code": clean_text(
+            postal_code,
+            label="کد پستی",
+            max_length=MAX_POSTAL_CODE_LENGTH,
+        ),
+    }
