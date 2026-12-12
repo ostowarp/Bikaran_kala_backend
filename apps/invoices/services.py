@@ -13,6 +13,7 @@ from apps.pricing.taxes.selectors import (
     ONLINE,
     get_current_tax_rate,
 )
+from apps.sellers.models import SellerLegalInfo
 from apps.stores.models import StoreStatus
 
 from . import rules
@@ -30,6 +31,7 @@ _ISSUER_FIELDS = (
     "issuer_address",
     "issuer_phone",
     "issuer_postal_code",
+    "issuer_economic_code",
 )
 _LINE_KEYS = frozenset(
     ("variant", "quantity", "unit_price", "discount_amount", "seller_store")
@@ -82,19 +84,36 @@ def next_number(store, kind):
     return counter.last_number
 
 
+def _store_economic_code(store):
+    """Economic code of the store seller; empty when not recorded."""
+    code = (
+        SellerLegalInfo.objects.filter(seller_id=store.seller_id)
+        .values_list("economic_code", flat=True)
+        .first()
+    )
+    return (code or "").strip()
+
+
 def _issuer_values(store):
     """Frozen identity of the issuer: the store, or the platform."""
     if store is None:
         row = PlatformProfile.objects.filter(pk=PLATFORM_PROFILE_ID).first()
         if row is None or not row.name.strip():
             raise _error("invoice", "مشخصات پلتفرم هنوز ثبت نشده است.")
-        source = (row.name, row.address, row.phone, row.postal_code)
+        source = (
+            row.name,
+            row.address,
+            row.phone,
+            row.postal_code,
+            row.economic_code,
+        )
     else:
         source = (
             store.name,
             store.address,
             store.phone_number,
             store.postal_code,
+            _store_economic_code(store),
         )
     return dict(zip(_ISSUER_FIELDS, source))
 

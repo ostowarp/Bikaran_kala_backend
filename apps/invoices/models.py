@@ -83,6 +83,9 @@ class Invoice(models.Model):
     issuer_postal_code = models.CharField(
         max_length=rules.MAX_POSTAL_CODE_LENGTH, blank=True
     )
+    issuer_economic_code = models.CharField(
+        max_length=rules.MAX_ECONOMIC_CODE_LENGTH, blank=True
+    )
 
     # Frozen copy of the other side (customer, supplier or receiver).
     # On online invoices this is the receiver of the delivery.
