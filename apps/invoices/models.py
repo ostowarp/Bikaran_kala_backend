@@ -454,3 +454,54 @@ class PlatformProfile(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class PurchaseReceiptQuerySet(models.QuerySet):
+    """Blocks bulk update and bulk delete: receipts are append-only."""
+
+    def update(self, *args, **kwargs):
+        raise RuntimeError("PurchaseReceipt cannot be updated.")
+
+    def delete(self):
+        raise RuntimeError("PurchaseReceipt cannot be deleted.")
+
+
+class PurchaseReceipt(models.Model):
+    """Proof that the goods of a purchase invoice entered stock.
+
+    One row per invoice: the unique link stops a second receipt.
+    The stock movements point back to the invoice with
+    reference_type and reference_id. Append-only: no edit, no delete.
+    The database cannot see the kind of the invoice, so the service
+    checks that it is a purchase.
+    """
+
+    invoice = models.OneToOneField(
+        Invoice,
+        on_delete=models.PROTECT,
+        related_name="receipt",
+    )
+    received_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    received_at = models.DateTimeField(auto_now_add=True)
+
+    objects = PurchaseReceiptQuerySet.as_manager()
+
+    class Meta:
+        verbose_name = "رسید کالای خرید"
+        verbose_name_plural = "رسیدهای کالای خرید"
+        ordering = ["-received_at", "-id"]
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise RuntimeError("PurchaseReceipt cannot be updated.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise RuntimeError("PurchaseReceipt cannot be deleted.")
+
+    def __str__(self):
+        return f"receipt of invoice {self.invoice_id}"
