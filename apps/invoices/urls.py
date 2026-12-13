@@ -1,6 +1,11 @@
 from django.urls import path
 
 from .platform.views import PlatformPrintSettingsView, PlatformProfileView
+from .purchases.views import (
+    PurchaseInvoiceDetailView,
+    PurchaseInvoiceListCreateView,
+    PurchaseInvoiceReceiveView,
+)
 
 urlpatterns = [
     path(
@@ -12,5 +17,20 @@ urlpatterns = [
         "platform/invoice-print-settings/",
         PlatformPrintSettingsView.as_view(),
         name="platform-invoice-print-settings",
+    ),
+    path(
+        "stores/<int:pk>/purchase-invoices/",
+        PurchaseInvoiceListCreateView.as_view(),
+        name="store-purchase-invoice-list-create",
+    ),
+    path(
+        "stores/<int:pk>/purchase-invoices/<int:invoice_id>/",
+        PurchaseInvoiceDetailView.as_view(),
+        name="store-purchase-invoice-detail",
+    ),
+    path(
+        "stores/<int:pk>/purchase-invoices/<int:invoice_id>/receive/",
+        PurchaseInvoiceReceiveView.as_view(),
+        name="store-purchase-invoice-receive",
     ),
 ]
