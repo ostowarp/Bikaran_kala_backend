@@ -160,6 +160,7 @@ class StockMovement(models.Model):
         COUNT_IN = "count_in", "ورود با انبارگردانی"
         COUNT_OUT = "count_out", "خروج با انبارگردانی"
         PURCHASE_IN = "purchase_in", "ورود با خرید"
+        SALE_OUT = "sale_out", "خروج با فروش"
 
     stock_item = models.ForeignKey(
         StockItem,
@@ -217,7 +218,10 @@ class StockMovement(models.Model):
                         ],
                         change__gt=0,
                     )
-                    | Q(kind__in=["transfer_out", "count_out"], change__lt=0)
+                    | Q(
+                        kind__in=["transfer_out", "count_out", "sale_out"],
+                        change__lt=0,
+                    )
                     | Q(kind__in=["adjustment", "platform_adjustment"])
                 ),
                 name="stock_movement_change_matches_kind",
