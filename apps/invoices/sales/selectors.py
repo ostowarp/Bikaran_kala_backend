@@ -1,0 +1,46 @@
+"""Read queries of the sale invoices.
+
+There is no permission check here. The view checks the permission first
+and the service calls these functions.
+"""
+from django.db.models import Prefetch
+
+from apps.catalog.models import PriceKind, StorePrice, StoreProduct
+from apps.pricing.models import StorePricingSettings
+
+
+def sale_offers(store, variant_ids):
+    """Store product and sale price of each variant, in 2 queries.
+
+    Returns {variant_id: (store_product, price)}. The price is None when
+    the store product has no sale price. A variant that the store does
+    not sell is not in the result. Other kinds of price (purchase and
+    wholesale) are never read.
+    """
+    sale_prices = Prefetch(
+        "prices",
+        queryset=StorePrice.objects.filter(
+            kind=PriceKind.SALE
+        ).select_related("currency"),
+        to_attr="sale_prices",
+    )
+    rows = StoreProduct.objects.filter(
+        store=store, variant_id__in=variant_ids
+    ).prefetch_related(sale_prices)
+    offers = {}
+    for row in rows:
+        price = row.sale_prices[0] if row.sale_prices else None
+        offers[row.variant_id] = (row, price)
+    return offers
+
+
+def store_rounding_unit(store):
+    """Rounding unit of the store; the default when it has no settings."""
+    unit = (
+        StorePricingSettings.objects.filter(store=store)
+        .values_list("rounding_unit", flat=True)
+        .first()
+    )
+    if unit is None:
+        return StorePricingSettings().rounding_unit
+    return unit
