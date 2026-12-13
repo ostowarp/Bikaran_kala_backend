@@ -159,6 +159,7 @@ class StockMovement(models.Model):
         TRANSFER_OUT = "transfer_out", "خروج با انتقال"
         COUNT_IN = "count_in", "ورود با انبارگردانی"
         COUNT_OUT = "count_out", "خروج با انبارگردانی"
+        PURCHASE_IN = "purchase_in", "ورود با خرید"
 
     stock_item = models.ForeignKey(
         StockItem,
@@ -209,7 +210,13 @@ class StockMovement(models.Model):
             # Meta cannot see Kind, so the values are written as text here.
             models.CheckConstraint(
                 condition=(
-                    Q(kind__in=["opening", "transfer_in", "count_in"], change__gt=0)
+                    Q(
+                        kind__in=[
+                            "opening", "transfer_in", "count_in",
+                            "purchase_in",
+                        ],
+                        change__gt=0,
+                    )
                     | Q(kind__in=["transfer_out", "count_out"], change__lt=0)
                     | Q(kind__in=["adjustment", "platform_adjustment"])
                 ),
