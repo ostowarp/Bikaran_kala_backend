@@ -7,6 +7,7 @@ from rest_framework.exceptions import ValidationError
 
 from apps.catalog.models import ProductVariant, StoreProduct, VariantBarcode
 from apps.core.audit import log_event
+from apps.inventory.stock import services as stock_services
 from apps.pricing.models import StorePricingSettings
 from apps.pricing.taxes.selectors import (
     IN_STORE,
@@ -17,9 +18,17 @@ from apps.sellers.models import SellerLegalInfo
 from apps.stores.models import StoreStatus
 
 from . import rules
-from .models import Invoice, InvoiceCounter, InvoiceLine, PlatformProfile
+from .models import (
+    Invoice,
+    InvoiceCounter,
+    InvoiceLine,
+    PlatformProfile,
+    PurchaseReceipt,
+)
 
 ISSUED = "invoice.issued"
+PURCHASE_RECEIVED = "invoice.purchase_received"
+RECEIPT_REFERENCE_TYPE = "invoices.invoice"
 PLATFORM_PROFILE_ID = 1
 
 _COUNTER_NAMES = (
@@ -521,3 +530,66 @@ def issue_invoice(
             },
         )
     return invoice
+
+
+def _check_receivable(invoice):
+    if invoice.kind != rules.KIND_PURCHASE or invoice.store_id is None:
+        raise _error("invoice", "فقط فاکتور خرید رسید می‌شود.")
+    if invoice.status != rules.STATUS_ISSUED:
+        raise _error("invoice", "فاکتور باطل‌شده رسید نمی‌شود.")
+    if PurchaseReceipt.objects.filter(invoice=invoice).exists():
+        raise _error("invoice", "این فاکتور قبلاً رسید شده است.")
+
+
+def _messages(detail):
+    if isinstance(detail, dict):
+        detail = [text for texts in detail.values() for text in texts]
+    return " ".join(str(text) for text in detail)
+
+
+def _receive_line(actor, invoice, line):
+    try:
+        stock_services.apply_movement(
+            actor=actor,
+            warehouse=invoice.warehouse,
+            variant=line.variant,
+            owner=invoice.store,
+            kind=stock_services.KIND_PURCHASE_IN,
+            change=line.quantity,
+            reference_type=RECEIPT_REFERENCE_TYPE,
+            reference_id=str(invoice.pk),
+        )
+    except ValidationError as exc:
+        text = _messages(exc.detail)
+        raise _error("lines", f"ردیف {line.position}: {text}") from exc
+
+
+def receive_purchase(*, actor, invoice):
+    """Receive all the goods of a purchase invoice into its warehouse, once.
+
+    No permission check here. Every line enters the stock of the invoice
+    store as a purchase_in movement, without a place. One failing line
+    cancels the whole receipt.
+    """
+    if actor is None:
+        raise ValueError("actor is required.")
+    with transaction.atomic():
+        locked = Invoice.objects.select_for_update().get(pk=invoice.pk)
+        _check_receivable(locked)
+        lines = list(
+            locked.lines.select_related("variant")
+            .order_by("variant_id", "position")
+        )
+        for line in lines:
+            _receive_line(actor, locked, line)
+        receipt = PurchaseReceipt.objects.create(
+            invoice=locked, received_by=actor
+        )
+        log_event(
+            action=PURCHASE_RECEIVED,
+            actor=actor,
+            store=locked.store,
+            target=receipt,
+            metadata={"invoice": locked.pk, "line_count": len(lines)},
+        )
+    return receipt
