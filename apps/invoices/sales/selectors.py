@@ -5,7 +5,14 @@ and the service calls these functions.
 """
 from django.db.models import Prefetch
 
-from apps.catalog.models import PriceKind, StorePrice, StoreProduct
+from apps.catalog.models import (
+    PriceKind,
+    ProductVariant,
+    StorePrice,
+    StoreProduct,
+)
+from apps.inventory.warehouses import selectors as warehouse_selectors
+from apps.parties import selectors as party_selectors
 from apps.pricing.models import StorePricingSettings
 
 
@@ -44,3 +51,20 @@ def store_rounding_unit(store):
     if unit is None:
         return StorePricingSettings().rounding_unit
     return unit
+
+
+def find_warehouse(store, warehouse_id):
+    """A warehouse of this store; None for the central or another store."""
+    return warehouse_selectors.get_store_warehouse(store, warehouse_id)
+
+
+def find_customer(store, party_id):
+    """A customer of this store; None for any other party."""
+    return party_selectors.get_party(
+        store, party_id, role=party_selectors.ROLE_CUSTOMER
+    )
+
+
+def find_variants(variant_ids):
+    """The variants of these ids in 1 query, as {id: variant}."""
+    return ProductVariant.objects.in_bulk(variant_ids)

@@ -1,11 +1,15 @@
 """Write operations of the sale invoices.
 
-For now this file only prices the lines. The sale itself comes later.
+The sale takes the price of every line from the server, issues the
+invoice and takes the goods out of the warehouse in one transaction.
 """
+from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import APIException, ValidationError
 
+from apps.inventory.stock import services as stock_services
 from apps.invoices import rules
+from apps.invoices import services as invoice_services
 from apps.pricing.currencies.conversion import convert_to_irr
 
 from . import selectors
@@ -16,6 +20,9 @@ _NO_PRICE = "قیمت فروش ثبت نشده است."
 _NOT_WHOLE = (
     "قیمت فروش در ارز پایه باید عدد صحیح ریال باشد."
 )
+
+
+REFERENCE_TYPE = "invoices.invoice"
 
 
 def _variant_id(raw):
@@ -95,3 +102,105 @@ def price_lines(store, lines, *, at=None):
     if errors:
         raise ValidationError({"lines": errors})
     return priced
+
+
+def _error(field, message):
+    return ValidationError({field: [message]})
+
+
+def _read_lines(rows):
+    """Turn the variant ids of the body into variants."""
+    ids = {row["variant_id"] for row in rows}
+    variants = selectors.find_variants(ids)
+    lines, errors = [], []
+    for number, row in enumerate(rows, start=1):
+        variant = variants.get(row["variant_id"])
+        if variant is None:
+            errors.append(f"ردیف {number}: کالا پیدا نشد.")
+            continue
+        line = {"variant": variant, "quantity": row["quantity"]}
+        if "discount_amount" in row:
+            line["discount_amount"] = row["discount_amount"]
+        lines.append(line)
+    if errors:
+        raise ValidationError({"lines": errors})
+    return lines
+
+
+def _messages(detail):
+    if isinstance(detail, dict):
+        detail = [text for texts in detail.values() for text in texts]
+    return " ".join(str(text) for text in detail)
+
+
+def _take_line(actor, invoice, line):
+    """Take one line out of the stock; return an error text or None."""
+    try:
+        stock_services.apply_movement(
+            actor=actor,
+            warehouse=invoice.warehouse,
+            variant=line.variant,
+            owner=invoice.store,
+            kind=stock_services.KIND_SALE_OUT,
+            change=-line.quantity,
+            reference_type=REFERENCE_TYPE,
+            reference_id=str(invoice.pk),
+            from_locations=True,
+        )
+    except ValidationError as exc:
+        return f"ردیف {line.position}: {_messages(exc.detail)}"
+    return None
+
+
+def _take_stock(actor, invoice):
+    """Take every line out of the warehouse; report all the errors.
+
+    The lines go in the order of variant_id, so two sales at the same
+    time lock the stock rows in the same order.
+    """
+    lines = invoice.lines.select_related("variant").order_by(
+        "variant_id", "position"
+    )
+    errors = []
+    for line in lines:
+        text = _take_line(actor, invoice, line)
+        if text is not None:
+            errors.append((line.position, text))
+    if errors:
+        errors.sort()
+        raise ValidationError({"lines": [text for _, text in errors]})
+
+
+def create_sale_invoice(*, actor, store, data):
+    """Sell over the counter from a warehouse of the store.
+
+    data has warehouse_id and lines (variant_id, quantity and an
+    optional discount_amount), and an optional party_id and note. The
+    price always comes from the server. The invoice and the stock
+    change happen together: one short line cancels the whole sale.
+    No permission check here.
+    """
+    warehouse = selectors.find_warehouse(store, data["warehouse_id"])
+    if warehouse is None:
+        raise _error("warehouse_id", "انبار پیدا نشد.")
+    party = None
+    party_id = data.get("party_id")
+    if party_id is not None:
+        party = selectors.find_customer(store, party_id)
+        if party is None:
+            raise _error("party_id", "مشتری پیدا نشد.")
+    now = timezone.now()
+    with transaction.atomic():
+        lines = price_lines(store, _read_lines(data["lines"]), at=now)
+        invoice = invoice_services.issue_invoice(
+            actor=actor,
+            kind=rules.KIND_SALE,
+            store=store,
+            warehouse=warehouse,
+            party=party,
+            lines=lines,
+            note=data.get("note", ""),
+            issued_at=now,
+        )
+        _take_stock(actor, invoice)
+    return invoice
