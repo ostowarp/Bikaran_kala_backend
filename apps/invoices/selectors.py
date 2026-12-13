@@ -70,9 +70,17 @@ def _online():
     return Invoice.objects.filter(kind=rules.KIND_ONLINE)
 
 
-def list_sale_invoices(store, *, party_id=None, **filters):
-    """Sale and POS invoices of one store, newest first."""
-    rows = Invoice.objects.filter(store=store, kind__in=SALE_KINDS)
+def list_sale_invoices(
+    store, *, party_id=None, kinds=SALE_KINDS, **filters
+):
+    """Sale and POS invoices of one store, newest first.
+
+    kinds picks which of SALE_KINDS to show; the default is both.
+    """
+    kinds = tuple(kinds)
+    if not set(kinds) <= set(SALE_KINDS):
+        raise ValueError("kinds must be kinds of sale invoices.")
+    rows = Invoice.objects.filter(store=store, kind__in=kinds)
     if party_id is not None:
         rows = rows.filter(party_id=party_id)
     return _filtered(rows, **filters)
