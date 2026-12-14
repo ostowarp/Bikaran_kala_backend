@@ -36,6 +36,9 @@ _DEFAULT_CONFIG = {
         "show_buyer_info": True,
         "show_tax": True,
         "show_order_note": True,
+        "show_line_image": False,
+        "show_line_barcode": False,
+        "show_line_sku": False,
         "footer_text": "",
     },
     "receipt": {
