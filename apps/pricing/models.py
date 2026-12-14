@@ -1,6 +1,8 @@
 from django.conf import settings
 from django.db import models
 
+from apps.catalog.common.text import normalize_persian_text
+
 
 class Currency(models.Model):
     """ارز: ریال (پایه)، دلار، درهم، ... (سراسری)."""
@@ -196,3 +198,104 @@ class StorePricingSettings(models.Model):
 
     def __str__(self):
         return f"تنظیمات قیمت‌گذاری {self.store.name}"
+
+
+class ShippingRate(models.Model):
+    """نرخ ارسال بر اساس مبدأ و مقصد (سراسری، فقط پلتفرم مدیریت می‌کند).
+
+    فیلد خالی یعنی «هر مقدار». نرخ حذف نمی‌شود، فقط غیرفعال می‌شود.
+    مقدار صفر یعنی ارسال رایگان (صریح).
+    """
+
+    origin_province = models.CharField(
+        "استان مبدأ", max_length=100, blank=True
+    )
+    origin_city = models.CharField("شهر مبدأ", max_length=100, blank=True)
+    destination_province = models.CharField(
+        "استان مقصد", max_length=100, blank=True
+    )
+    destination_city = models.CharField(
+        "شهر مقصد", max_length=100, blank=True
+    )
+    amount_rial = models.BigIntegerField("هزینهٔ ارسال (ریال)")
+    is_active = models.BooleanField("فعال", default=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="ثبت‌کننده",
+        on_delete=models.PROTECT,
+        related_name="created_shipping_rates",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def save(self, *args, **kwargs):
+        location_fields = (
+            "origin_province",
+            "origin_city",
+            "destination_province",
+            "destination_city",
+        )
+        update_fields = kwargs.get("update_fields")
+        if update_fields is not None:
+            update_fields = set(update_fields)
+
+        for field in location_fields:
+            value = getattr(self, field)
+            normalized = normalize_persian_text(value)
+            if value != normalized:
+                setattr(self, field, normalized)
+                if update_fields is not None:
+                    update_fields.add(field)
+
+        if update_fields is not None:
+            kwargs["update_fields"] = update_fields
+        super().save(*args, **kwargs)
+
+    class Meta:
+        verbose_name = "نرخ ارسال"
+        verbose_name_plural = "نرخ‌های ارسال"
+        ordering = ["-id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(amount_rial__gte=0),
+                name="pricing_shipping_amount_not_negative",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(origin_city="")
+                    | ~models.Q(origin_province="")
+                ),
+                name="pricing_shipping_origin_city_needs_province",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(destination_city="")
+                    | ~models.Q(destination_province="")
+                ),
+                name="pricing_shipping_destination_city_needs_province",
+            ),
+            models.UniqueConstraint(
+                fields=[
+                    "origin_province",
+                    "origin_city",
+                    "destination_province",
+                    "destination_city",
+                ],
+                condition=models.Q(is_active=True),
+                name="pricing_shipping_unique_active_route",
+            ),
+        ]
+
+    def __str__(self):
+        origin = "، ".join(
+            x for x in (self.origin_province, self.origin_city) if x
+        )
+        destination = "، ".join(
+            x
+            for x in (self.destination_province, self.destination_city)
+            if x
+        )
+        return (
+            f"{origin or 'همه'} -> {destination or 'همه'}: "
+            f"{self.amount_rial}"
+        )
