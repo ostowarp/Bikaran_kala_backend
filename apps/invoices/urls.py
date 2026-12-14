@@ -6,6 +6,10 @@ from .purchases.views import (
     PurchaseInvoiceListCreateView,
     PurchaseInvoiceReceiveView,
 )
+from .sales.views import (
+    SaleInvoiceDetailView,
+    SaleInvoiceListCreateView,
+)
 
 urlpatterns = [
     path(
@@ -32,5 +36,15 @@ urlpatterns = [
         "stores/<int:pk>/purchase-invoices/<int:invoice_id>/receive/",
         PurchaseInvoiceReceiveView.as_view(),
         name="store-purchase-invoice-receive",
+    ),
+    path(
+        "stores/<int:pk>/sale-invoices/",
+        SaleInvoiceListCreateView.as_view(),
+        name="store-sale-invoice-list-create",
+    ),
+    path(
+        "stores/<int:pk>/sale-invoices/<int:invoice_id>/",
+        SaleInvoiceDetailView.as_view(),
+        name="store-sale-invoice-detail",
     ),
 ]
