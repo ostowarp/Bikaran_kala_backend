@@ -23,6 +23,9 @@ INVOICE_KEYS = SHARED_SHOW_KEYS | {
     "title",
     "paper_size",
     "line_color",
+    "show_line_image",
+    "show_line_barcode",
+    "show_line_sku",
     "copies",
     "footer_text",
 }

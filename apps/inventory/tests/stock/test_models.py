@@ -94,7 +94,7 @@ class StockMovementTests(TestCase):
         with self.assertRaises(IntegrityError), transaction.atomic():
             make_movement(self.item, **kwargs)
 
-    def test_kinds_are_the_agreed_eight(self):
+    def test_kinds_are_the_agreed_nine(self):
         self.assertEqual(
             set(Kind.values),
             {
@@ -106,6 +106,7 @@ class StockMovementTests(TestCase):
                 "count_in",
                 "count_out",
                 "purchase_in",
+                "sale_out",
             },
         )
 

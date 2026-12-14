@@ -48,6 +48,9 @@ class InvoiceSectionSerializer(_SectionSerializer):
     paper_size = serializers.ChoiceField(
         choices=INVOICE_PAPER_SIZES, required=False
     )
+    show_line_image = serializers.BooleanField(required=False)
+    show_line_barcode = serializers.BooleanField(required=False)
+    show_line_sku = serializers.BooleanField(required=False)
     line_color = serializers.RegexField(
         HEX_COLOR_REGEX,
         required=False,

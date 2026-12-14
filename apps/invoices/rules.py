@@ -238,12 +238,11 @@ def clean_discount_amount(value, *, max_allowed):
         raise InvoiceRuleError("مبلغ تخفیف باید عددی نامنفی باشد.")
     if discount != discount.to_integral_value():
         raise InvoiceRuleError("مبلغ تخفیف باید عدد صحیح باشد.")
-    discount = discount.quantize(_ONE_RIAL)
     if discount > max_allowed:
         raise InvoiceRuleError(
             "مبلغ تخفیف نمی‌تواند از مبلغ پایه بیشتر باشد."
         )
-    return discount
+    return discount.quantize(_ONE_RIAL)
 
 
 def clean_tax_percent(value):
