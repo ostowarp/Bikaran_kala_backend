@@ -4,6 +4,7 @@ from .currencies import views as currency_views
 from .store_settings import views as settings_views
 from .currencies import seller_views as currency_seller_views
 from .taxes import views as tax_views
+from .shipping import views as shipping_views
 
 urlpatterns = [
     path(
@@ -45,5 +46,15 @@ urlpatterns = [
         "stores/<int:store_id>/pricing/currencies/",
         currency_seller_views.StoreCurrencyListView.as_view(),
         name="pricing-store-currency-list",
+    ),
+    path(
+        "admin/shipping/rates/",
+        shipping_views.ShippingRateListCreateView.as_view(),
+        name="shipping-rate-list",
+    ),
+    path(
+        "admin/shipping/rates/<int:rate_id>/",
+        shipping_views.ShippingRateDetailView.as_view(),
+        name="shipping-rate-detail",
     ),
 ]
