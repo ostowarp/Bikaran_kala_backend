@@ -31,13 +31,16 @@ class ReadBase(SaleApiBase):
     def issue_raw(
         self, kind, store=None, actor=None, warehouse=None, variant=None
     ):
+        where = warehouse or self.warehouse
+        head = where if kind == rules.KIND_PURCHASE else None
         return services.issue_invoice(
             actor=actor or self.owner,
             kind=kind,
             store=store or self.store,
-            warehouse=warehouse or self.warehouse,
+            warehouse=head,
             lines=[
                 {
+                    "warehouse": where if head is None else None,
                     "variant": variant or self.variant,
                     "quantity": 1,
                     "unit_price": 1000,

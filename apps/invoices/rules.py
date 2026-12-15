@@ -383,11 +383,36 @@ def validate_invoice_header(
             raise InvoiceRuleError(
                 "رسید خرید فقط در انبار فروشگاه یا انبار مرکزی مجاز است."
             )
-    elif kind in (KIND_SALE, KIND_POS):
-        if warehouse_store_id != store_id:
+
+
+def validate_line_warehouse(
+    *,
+    kind,
+    store_id,
+    warehouse_id,
+    warehouse_store_id=None,
+    warehouse_is_active=None,
+):
+    """Validate the warehouse of a single invoice line."""
+    if kind not in ALL_KINDS:
+        raise InvoiceRuleError("نوع فاکتور نامعتبر است.")
+    if kind == KIND_PURCHASE:
+        if warehouse_id is not None:
+            raise InvoiceRuleError(
+                "انبار رسید خرید در سربرگ فاکتور ثبت می‌شود نه در ردیف."
+            )
+        return
+    if warehouse_id is None:
+        if kind == KIND_ONLINE:
+            raise InvoiceRuleError("انبار ردیف سفارش آنلاین الزامی است.")
+        raise InvoiceRuleError("انبار ردیف فروش الزامی است.")
+    if kind in (KIND_SALE, KIND_POS):
+        if store_id is None or warehouse_store_id != store_id:
             raise InvoiceRuleError(
                 "فروش حضوری فقط از انبار متعلق به همان فروشگاه مجاز است."
             )
+    if not warehouse_is_active:
+        raise InvoiceRuleError("انبار غیرفعال است.")
 
 
 _MOBILE_RE = re.compile(r"09[0-9]{9}")

@@ -56,9 +56,9 @@ class ReadBase(PurchaseApiBase):
             actor=self.owner,
             kind=rules.KIND_SALE,
             store=self.store,
-            warehouse=self.warehouse,
             lines=[
                 {
+                    "warehouse": self.warehouse,
                     "variant": self.variant,
                     "quantity": 1,
                     "unit_price": 1000,

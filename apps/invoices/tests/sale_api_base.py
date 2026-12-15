@@ -41,6 +41,8 @@ LINE_KEYS = {
     "tax_percent",
     "tax_amount",
     "line_total",
+    "warehouse_id",
+    "warehouse_name",
 }
 
 
@@ -79,7 +81,7 @@ class SaleApiBase(SaleCreateBase):
 
     def payload(self, lines=None, **over):
         lines = [self.api_line()] if lines is None else lines
-        return {"warehouse_id": self.warehouse.pk, "lines": lines, **over}
+        return {"lines": lines, **over}
 
     def create(self, user=None, body=None):
         body = self.payload() if body is None else body

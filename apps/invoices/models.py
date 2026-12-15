@@ -55,6 +55,8 @@ class Invoice(models.Model):
         "inventory.Warehouse",
         on_delete=models.PROTECT,
         related_name="invoices",
+        null=True,
+        blank=True,
     )
     party = models.ForeignKey(
         "parties.Party",
@@ -257,6 +259,13 @@ class Invoice(models.Model):
                 ),
                 name="invoice_total_matches_parts",
             ),
+            models.CheckConstraint(
+                condition=(
+                    ~Q(kind=rules.KIND_PURCHASE)
+                    | Q(warehouse__isnull=False)
+                ),
+                name="invoice_purchase_requires_warehouse",
+            ),
         ]
 
     def delete(self, *args, **kwargs):
@@ -306,6 +315,13 @@ class InvoiceLine(models.Model):
         null=True,
         blank=True,
     )
+    warehouse = models.ForeignKey(
+        "inventory.Warehouse",
+        on_delete=models.PROTECT,
+        related_name="invoice_lines",
+        null=True,
+        blank=True,
+    )
     product_name = models.CharField(max_length=255)
     variant_name = models.CharField(max_length=255, blank=True)
     sku = models.CharField(max_length=64, blank=True)
@@ -314,6 +330,7 @@ class InvoiceLine(models.Model):
     seller_store_name = models.CharField(
         max_length=rules.MAX_NAME_LENGTH, blank=True
     )
+    warehouse_name = models.CharField(max_length=100, blank=True)
     quantity = models.DecimalField(max_digits=12, decimal_places=3)
     unit_price = models.BigIntegerField()
     discount_amount = models.BigIntegerField(default=0)

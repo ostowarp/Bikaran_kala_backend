@@ -11,6 +11,7 @@ from apps.catalog.models import (
     StorePrice,
     StoreProduct,
 )
+from apps.inventory.models import StockItem
 from apps.inventory.warehouses import selectors as warehouse_selectors
 from apps.invoices import rules
 from apps.invoices import selectors as invoice_selectors
@@ -58,6 +59,33 @@ def store_rounding_unit(store):
 def find_warehouse(store, warehouse_id):
     """A warehouse of this store; None for the central or another store."""
     return warehouse_selectors.get_store_warehouse(store, warehouse_id)
+
+
+def find_warehouses(store, warehouse_ids):
+    """The warehouses of this store with these ids, as {id: warehouse}."""
+    return warehouse_selectors.list_store_warehouses(store).in_bulk(
+        warehouse_ids
+    )
+
+
+def lock_store_stock(store, variant_ids):
+    """Lock and read the stock of the store in its active warehouses.
+
+    Only the rows that have some stock are returned, in the order of
+    warehouse_id and variant_id. Call it inside a transaction.
+    """
+    return list(
+        StockItem.objects.select_for_update(of=("self",))
+        .select_related("warehouse")
+        .filter(
+            owner=store,
+            variant_id__in=variant_ids,
+            warehouse__store=store,
+            warehouse__is_active=True,
+            quantity__gt=0,
+        )
+        .order_by("warehouse_id", "variant_id")
+    )
 
 
 def find_customer(store, party_id):

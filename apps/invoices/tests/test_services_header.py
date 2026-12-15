@@ -108,4 +108,4 @@ class StoreAndWarehouseTests(HeaderBase):
         spare = make_warehouse(self.store, name="Spare")
         Warehouse.objects.filter(pk=spare.pk).update(is_active=False)
         spare.refresh_from_db()
-        self.assert_rejected("warehouse", warehouse=spare)
+        self.assert_rejected("lines", warehouse=spare)

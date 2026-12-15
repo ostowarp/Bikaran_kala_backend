@@ -67,8 +67,17 @@ class IssueBase(TestCase):
             "actor": self.actor,
             "kind": kind,
             "store": self.store,
-            "warehouse": self.warehouse,
             "lines": lines,
         }
+        warehouse = extra.pop("warehouse", self.warehouse)
+        if kind == rules.KIND_PURCHASE:
+            values["warehouse"] = warehouse
+        elif isinstance(lines, (list, tuple)):
+            values["lines"] = [
+                {"warehouse": warehouse, **row}
+                if isinstance(row, dict)
+                else row
+                for row in lines
+            ]
         values.update(extra)
         return services.issue_invoice(**values)

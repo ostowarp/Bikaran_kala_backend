@@ -108,17 +108,33 @@ def _error(field, message):
     return ValidationError({field: [message]})
 
 
-def _read_lines(rows):
-    """Turn the variant ids of the body into variants."""
+def _read_lines(store, rows):
+    """Turn the variant and warehouse ids of the body into objects."""
     ids = {row["variant_id"] for row in rows}
     variants = selectors.find_variants(ids)
+    warehouse_ids = {
+        row["warehouse_id"]
+        for row in rows
+        if row.get("warehouse_id") is not None
+    }
+    warehouses = selectors.find_warehouses(store, warehouse_ids)
     lines, errors = [], []
     for number, row in enumerate(rows, start=1):
         variant = variants.get(row["variant_id"])
         if variant is None:
             errors.append(f"ردیف {number}: کالا پیدا نشد.")
             continue
-        line = {"variant": variant, "quantity": row["quantity"]}
+        warehouse = None
+        if row.get("warehouse_id") is not None:
+            warehouse = warehouses.get(row["warehouse_id"])
+            if warehouse is None:
+                errors.append(f"ردیف {number}: انبار پیدا نشد.")
+                continue
+        line = {
+            "variant": variant,
+            "quantity": row["quantity"],
+            "warehouse": warehouse,
+        }
         if "discount_amount" in row:
             line["discount_amount"] = row["discount_amount"]
         lines.append(line)
@@ -138,7 +154,7 @@ def _take_line(actor, invoice, line):
     try:
         stock_services.apply_movement(
             actor=actor,
-            warehouse=invoice.warehouse,
+            warehouse=line.warehouse,
             variant=line.variant,
             owner=invoice.store,
             kind=stock_services.KIND_SALE_OUT,
@@ -155,11 +171,11 @@ def _take_line(actor, invoice, line):
 def _take_stock(actor, invoice):
     """Take every line out of the warehouse; report all the errors.
 
-    The lines go in the order of variant_id, so two sales at the same
-    time lock the stock rows in the same order.
+    The lines go in the order of warehouse_id and variant_id, so two
+    sales at the same time lock the stock rows in the same order.
     """
-    lines = invoice.lines.select_related("variant").order_by(
-        "variant_id", "position"
+    lines = invoice.lines.select_related("variant", "warehouse").order_by(
+        "warehouse_id", "variant_id", "position"
     )
     errors = []
     for line in lines:
@@ -171,18 +187,82 @@ def _take_stock(actor, invoice):
         raise ValidationError({"lines": [text for _, text in errors]})
 
 
+def _row_quantity(line):
+    """Quantity of a raw line, or None when it is not a valid number."""
+    try:
+        return rules.clean_quantity(line["quantity"])
+    except rules.InvoiceRuleError:
+        return None
+
+
+def _pick_warehouse(free, meta, variant_id, quantity):
+    """The warehouse that holds the whole quantity; None when none does.
+
+    The default warehouse wins, then the larger stock, then the
+    smaller id.
+    """
+    best = None
+    for (warehouse_id, item_variant), amount in free.items():
+        if item_variant != variant_id or amount < quantity:
+            continue
+        rank = (not meta[warehouse_id].is_default, -amount, warehouse_id)
+        if best is None or rank < best[0]:
+            best = (rank, warehouse_id)
+    return None if best is None else best[1]
+
+
+def _assign_warehouses(store, lines):
+    """Give every line without a warehouse a warehouse of the store.
+
+    The stock is locked first. The lines that name a warehouse keep
+    their goods, then each other line takes a warehouse that holds the
+    whole quantity. A line that fits nowhere is reported by its number.
+    A line with a bad quantity is left as it is for issue_invoice.
+    """
+    items = selectors.lock_store_stock(
+        store, {line["variant"].pk for line in lines}
+    )
+    free = {(i.warehouse_id, i.variant_id): i.quantity for i in items}
+    meta = {i.warehouse_id: i.warehouse for i in items}
+    for line in lines:
+        warehouse = line.get("warehouse")
+        quantity = _row_quantity(line)
+        if warehouse is None or quantity is None:
+            continue
+        key = (warehouse.pk, line["variant"].pk)
+        if key in free:
+            free[key] -= quantity
+    result, errors = [], []
+    for number, line in enumerate(lines, start=1):
+        quantity = _row_quantity(line)
+        if line.get("warehouse") is not None or quantity is None:
+            result.append(line)
+            continue
+        variant_id = line["variant"].pk
+        found = _pick_warehouse(free, meta, variant_id, quantity)
+        if found is None:
+            errors.append(
+                f"ردیف {number}: موجودی هیچ انباری "
+                "برای این تعداد کافی نیست."
+            )
+            continue
+        free[(found, variant_id)] -= quantity
+        result.append({**line, "warehouse": meta[found]})
+    if errors:
+        raise ValidationError({"lines": errors})
+    return result
+
+
 def create_sale_invoice(*, actor, store, data):
     """Sell over the counter from a warehouse of the store.
 
-    data has warehouse_id and lines (variant_id, quantity and an
-    optional discount_amount), and an optional party_id and note. The
+    data has lines (variant_id, quantity, an optional discount_amount
+    and an optional warehouse_id) and an optional party_id and note.
+    A line without a warehouse gets one by the rule of the stock. The
     price always comes from the server. The invoice and the stock
     change happen together: one short line cancels the whole sale.
     No permission check here.
     """
-    warehouse = selectors.find_warehouse(store, data["warehouse_id"])
-    if warehouse is None:
-        raise _error("warehouse_id", "انبار پیدا نشد.")
     party = None
     party_id = data.get("party_id")
     if party_id is not None:
@@ -191,12 +271,14 @@ def create_sale_invoice(*, actor, store, data):
             raise _error("party_id", "مشتری پیدا نشد.")
     now = timezone.now()
     with transaction.atomic():
-        lines = price_lines(store, _read_lines(data["lines"]), at=now)
+        lines = price_lines(
+            store, _read_lines(store, data["lines"]), at=now
+        )
+        lines = _assign_warehouses(store, lines)
         invoice = invoice_services.issue_invoice(
             actor=actor,
             kind=rules.KIND_SALE,
             store=store,
-            warehouse=warehouse,
             party=party,
             lines=lines,
             note=data.get("note", ""),

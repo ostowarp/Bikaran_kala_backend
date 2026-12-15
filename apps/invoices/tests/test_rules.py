@@ -228,11 +228,12 @@ class TestInvoiceHeaderValidation(unittest.TestCase):
 
     def test_sale_in_central_warehouse_raises(self):
         with self.assertRaises(rules.InvoiceRuleError):
-            rules.validate_invoice_header(
+            rules.validate_line_warehouse(
                 kind=rules.KIND_SALE,
-                issuer_type=rules.ISSUER_STORE,
                 store_id=7,
+                warehouse_id=1,
                 warehouse_store_id=None,
+                warehouse_is_active=True,
             )
 
 
