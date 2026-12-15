@@ -43,7 +43,14 @@ _ISSUER_FIELDS = (
     "issuer_economic_code",
 )
 _LINE_KEYS = frozenset(
-    ("variant", "quantity", "unit_price", "discount_amount", "seller_store")
+    (
+        "variant",
+        "quantity",
+        "unit_price",
+        "discount_amount",
+        "seller_store",
+        "warehouse",
+    )
 )
 _RECEIVER_KEYS = frozenset(
     ("name", "phone", "province", "city", "address", "postal_code")
@@ -209,7 +216,7 @@ def _header_values(
         kind=kind,
         issuer_type=rules.ISSUER_PLATFORM if online else rules.ISSUER_STORE,
         store_id=None if store is None else store.pk,
-        warehouse_store_id=warehouse.store_id,
+        warehouse_store_id=None if warehouse is None else warehouse.store_id,
         party_id=None if party is None else party.pk,
         buyer_id=None if buyer is None else buyer.pk,
         shipping_method=shipping_method,
@@ -229,8 +236,15 @@ def _header_values(
             raise _error(
                 "store", "فروشگاه معلق است و فاکتور صادر نمی‌کند."
             )
-    if not warehouse.is_active:
-        raise _error("warehouse", "انبار غیرفعال است.")
+    if kind == rules.KIND_PURCHASE:
+        if warehouse is None:
+            raise _error("warehouse", "انبار رسید خرید الزامی است.")
+        if not warehouse.is_active:
+            raise _error("warehouse", "انبار غیرفعال است.")
+    elif warehouse is not None:
+        raise _error(
+            "warehouse", "انبار فاکتور فروش در هر ردیف مشخص می‌شود."
+        )
     values = _issuer_values(None if online else store)
     if online:
         values.update(
@@ -269,6 +283,9 @@ def _read_line(number, raw, online):
         raise rules.InvoiceRuleError(
             "فروشگاه فروشنده فقط در فاکتور آنلاین مجاز است."
         )
+    warehouse = raw.get("warehouse")
+    if warehouse is not None and getattr(warehouse, "pk", None) is None:
+        raise rules.InvoiceRuleError("انبار معتبر نیست.")
     discount = raw.get("discount_amount")
     return {
         "number": number,
@@ -277,6 +294,7 @@ def _read_line(number, raw, online):
         "unit_price": raw["unit_price"],
         "discount": 0 if discount is None else discount,
         "seller": seller,
+        "warehouse": warehouse,
     }
 
 
@@ -385,12 +403,29 @@ def _make_line(
         barcode=barcode,
         unit_name="" if unit is None else unit.name,
         seller_store_name="" if seller is None else seller.name,
+        warehouse=entry["warehouse"],
+        warehouse_name=(
+            "" if entry["warehouse"] is None else entry["warehouse"].name
+        ),
         quantity=quantity,
         unit_price=int(price),
         discount_amount=int(amounts["discount_amount"]),
         tax_percent=amounts["tax_percent"],
         tax_amount=int(amounts["tax_amount"]),
         line_total=int(amounts["line_total"]),
+    )
+
+
+def _check_line_warehouse(kind, store, warehouse):
+    """Check the warehouse of one line against the rules of its kind."""
+    rules.validate_line_warehouse(
+        kind=kind,
+        store_id=None if store is None else store.pk,
+        warehouse_id=None if warehouse is None else warehouse.pk,
+        warehouse_store_id=None if warehouse is None else warehouse.store_id,
+        warehouse_is_active=(
+            None if warehouse is None else warehouse.is_active
+        ),
     )
 
 
@@ -432,6 +467,7 @@ def _build_lines(*, kind, store, lines, at, prices_include_tax):
                     barcode=barcodes.get(variant.pk, ""),
                 )
             )
+            _check_line_warehouse(kind, store, entry["warehouse"])
         except rules.InvoiceRuleError as exc:
             number = entry["number"]
             errors.append((number, f"ردیف {number}: {exc}"))
@@ -456,8 +492,8 @@ def issue_invoice(
     *,
     actor,
     kind,
-    warehouse,
     lines,
+    warehouse=None,
     store=None,
     party=None,
     buyer=None,

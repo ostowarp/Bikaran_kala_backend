@@ -82,7 +82,7 @@ class CreateResultTests(SaleApiBase):
         self.assertEqual(set(data), INVOICE_KEYS)
         self.assertEqual(data["kind"], "sale")
         self.assertEqual(data["status"], "issued")
-        self.assertEqual(data["warehouse_id"], self.warehouse.pk)
+        self.assertIsNone(data["warehouse_id"])
         self.assertIsNone(data["party_id"])
         self.assertEqual(data["subtotal"], 200000)
         self.assertEqual(data["discount_total"], 0)
@@ -97,6 +97,8 @@ class CreateResultTests(SaleApiBase):
         self.assertEqual(line["quantity"], "2.000")
         self.assertEqual(line["unit_price"], 100000)
         self.assertEqual(line["line_total"], 200000)
+        self.assertEqual(line["warehouse_id"], self.warehouse.pk)
+        self.assertEqual(line["warehouse_name"], self.warehouse.name)
 
     def test_sale_takes_stock_and_writes_movement(self):
         invoice_id = self.create().data["id"]

@@ -46,7 +46,7 @@ class SaleCreateBase(SalePriceBase):
         }
 
     def body(self, lines, **over):
-        return {"warehouse_id": self.warehouse.pk, "lines": lines, **over}
+        return {"lines": lines, **over}
 
     def sell(self, lines, **over):
         return sale_services.create_sale_invoice(

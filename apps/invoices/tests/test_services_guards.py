@@ -18,7 +18,7 @@ class HeaderGuardTests(HeaderBase):
         self.assert_rejected("invoice", kind=rules.KIND_POS, party=party)
 
     def test_sale_needs_a_warehouse_of_the_same_store(self):
-        self.assert_rejected("invoice", warehouse=self.other_warehouse())
+        self.assert_rejected("lines", warehouse=self.other_warehouse())
 
     def test_purchase_rejects_a_warehouse_of_another_store(self):
         self.assert_rejected(

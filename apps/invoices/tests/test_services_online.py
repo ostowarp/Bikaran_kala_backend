@@ -73,7 +73,8 @@ class OnlineHeaderTests(OnlineBase):
         self.assertIsNone(invoice.store)
         self.assertIsNone(invoice.party)
         self.assertEqual(invoice.buyer, self.buyer)
-        self.assertEqual(invoice.warehouse, self.warehouse)
+        self.assertIsNone(invoice.warehouse)
+        self.assertEqual(invoice.lines.get().warehouse, self.warehouse)
         self.assertEqual(invoice.created_by, self.actor)
         self.assertEqual(invoice.issuer_name, "Bikaran")
         self.assertEqual(invoice.issuer_address, "HQ Street")
@@ -110,7 +111,7 @@ class OnlineHeaderTests(OnlineBase):
         spare = make_warehouse(self.store, name="Spare")
         Warehouse.objects.filter(pk=spare.pk).update(is_active=False)
         spare.refresh_from_db()
-        self.reject_online("warehouse", warehouse=spare)
+        self.reject_online("lines", warehouse=spare)
 
     def test_note_is_trimmed(self):
         self.assertEqual(self.issue_online(note=" hi ").note, "hi")

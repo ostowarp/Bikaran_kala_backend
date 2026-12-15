@@ -21,7 +21,10 @@ class CreateSaleTests(SaleCreateBase):
         self.assertEqual(invoice.status, rules.STATUS_ISSUED)
         self.assertEqual(invoice.number, 1)
         self.assertEqual(invoice.store_id, self.store.pk)
-        self.assertEqual(invoice.warehouse_id, self.warehouse.pk)
+        self.assertIsNone(invoice.warehouse_id)
+        line = invoice.lines.get()
+        self.assertEqual(line.warehouse_id, self.warehouse.pk)
+        self.assertEqual(line.warehouse_name, self.warehouse.name)
         self.assertEqual(invoice.subtotal, 300000)
         self.assertEqual(invoice.lines.count(), 1)
 
@@ -140,8 +143,11 @@ class SaleInputTests(SaleCreateBase):
         }
         for name, pk in ids.items():
             with self.subTest(name):
-                detail = self.rejected([self.line(variant)], warehouse_id=pk)
-                self.assertIn("warehouse_id", detail)
+                row = self.line(variant, warehouse_id=pk)
+                detail = self.rejected([row])
+                self.assertIn("lines", detail)
+                first = str(detail["lines"][0])
+                self.assertTrue(first.startswith(f"{ROW_WORD} 1"))
         self.assertEqual(self.stock_of(variant), Decimal("10"))
         self.assert_nothing_sold()
 
@@ -167,7 +173,8 @@ class SaleInputTests(SaleCreateBase):
         variant = self.make_sellable()
         self.warehouse.is_active = False
         self.warehouse.save()
-        self.rejected([self.line(variant)])
+        row = self.line(variant, warehouse_id=self.warehouse.pk)
+        self.assertIn("lines", self.rejected([row]))
         self.assertEqual(self.stock_of(variant), Decimal("10"))
         self.assert_nothing_sold()
 

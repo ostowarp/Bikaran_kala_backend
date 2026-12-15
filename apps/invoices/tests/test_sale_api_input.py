@@ -39,9 +39,8 @@ class CreateInputTests(InputBase):
         response = self.create(body=self.payload(lines=lines))
         self.assert_rejected(response, "lines")
 
-    def test_missing_warehouse_is_rejected(self):
-        body = self.payload()
-        del body["warehouse_id"]
+    def test_header_warehouse_is_rejected(self):
+        body = self.payload(warehouse_id=self.warehouse.pk)
         self.assert_rejected(self.create(body=body), "warehouse_id")
 
     def test_missing_lines_are_rejected(self):
@@ -74,22 +73,26 @@ class CreateInputTests(InputBase):
 
 class CreateReferenceTests(InputBase):
     def test_missing_warehouse_gives_400(self):
-        body = self.payload(warehouse_id=MISSING_ID)
-        self.assert_rejected(self.create(body=body), "warehouse_id")
+        row = self.api_line(warehouse_id=MISSING_ID)
+        body = self.payload([row])
+        self.assert_rejected(self.create(body=body), "lines")
 
     def test_central_warehouse_gives_400(self):
         central = make_warehouse(None, name="CentralSale")
-        body = self.payload(warehouse_id=central.pk)
-        self.assert_rejected(self.create(body=body), "warehouse_id")
+        row = self.api_line(warehouse_id=central.pk)
+        body = self.payload([row])
+        self.assert_rejected(self.create(body=body), "lines")
 
     def test_warehouse_of_another_store_gives_400(self):
-        body = self.payload(warehouse_id=self.other_warehouse.pk)
-        self.assert_rejected(self.create(body=body), "warehouse_id")
+        row = self.api_line(warehouse_id=self.other_warehouse.pk)
+        body = self.payload([row])
+        self.assert_rejected(self.create(body=body), "lines")
 
     def test_inactive_warehouse_gives_400(self):
         self.warehouse.is_active = False
         self.warehouse.save()
-        response = self.create()
+        row = self.api_line(warehouse_id=self.warehouse.pk)
+        response = self.create(body=self.payload([row]))
         self.assertEqual(response.status_code, 400, response.data)
         self.assert_nothing_sold()
 

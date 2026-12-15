@@ -24,10 +24,12 @@ class SaleLineInputSerializer(StrictSerializer):
     variant_id = serializers.IntegerField(min_value=1, max_value=MAX_ID)
     quantity = NumberField()
     discount_amount = NumberField(required=False)
+    warehouse_id = serializers.IntegerField(
+        min_value=1, max_value=MAX_ID, required=False, allow_null=True
+    )
 
 
 class SaleInvoiceCreateSerializer(StrictSerializer):
-    warehouse_id = serializers.IntegerField(min_value=1, max_value=MAX_ID)
     party_id = serializers.IntegerField(
         min_value=1, max_value=MAX_ID, required=False, allow_null=True
     )
@@ -44,7 +46,14 @@ class SaleInvoiceQuerySerializer(PurchaseInvoiceQuerySerializer):
 
 
 class SaleLineSerializer(PurchaseLineSerializer):
-    """Same columns as a purchase line."""
+    """Same columns as a purchase line, plus the line warehouse."""
+
+    class Meta(PurchaseLineSerializer.Meta):
+        fields = tuple(PurchaseLineSerializer.Meta.fields) + (
+            "warehouse_id",
+            "warehouse_name",
+        )
+        read_only_fields = fields
 
 
 class SaleInvoiceListSerializer(serializers.ModelSerializer):
