@@ -299,3 +299,45 @@ class ShippingRate(models.Model):
             f"{origin or 'همه'} -> {destination or 'همه'}: "
             f"{self.amount_rial}"
         )
+
+
+class PlatformShippingSettings(models.Model):
+    """Shipping settings of the whole platform. Only one row.
+
+    Until the first save there is no row and both values are empty.
+    An empty default amount means "not set": a quote then fails
+    instead of becoming free. An empty free threshold means "off".
+    """
+
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1)
+    default_amount_rial = models.BigIntegerField(null=True, blank=True)
+    free_threshold_rial = models.BigIntegerField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "تنظیمات ارسال پلتفرم"
+        verbose_name_plural = "تنظیمات ارسال پلتفرم"
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(id=1),
+                name="pricing_shipping_settings_single_row",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(default_amount_rial__isnull=True)
+                    | models.Q(default_amount_rial__gte=0)
+                ),
+                name="pricing_shipping_settings_default_not_negative",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(free_threshold_rial__isnull=True)
+                    | models.Q(free_threshold_rial__gte=1)
+                ),
+                name="pricing_shipping_settings_threshold_positive",
+            ),
+        ]
+
+    def __str__(self):
+        return "تنظیمات ارسال پلتفرم"

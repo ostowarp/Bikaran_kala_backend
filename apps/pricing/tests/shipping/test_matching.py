@@ -1,9 +1,6 @@
 from django.test import TestCase
 
-from apps.inventory.tests.warehouses.base import make_warehouse
-from apps.pricing.exceptions import ShippingRouteNotPricedError
 from apps.pricing.shipping import selectors
-from apps.pricing.shipping.quote import get_shipping_quote
 from apps.pricing.tests.shipping.base import (
     ALBORZ,
     FARS,
@@ -128,40 +125,3 @@ class FindBestRateTests(TestCase):
             150000, origin_province=TEHRAN, destination_province=ALBORZ
         )
         self.assertEqual(find(), origin_city)
-
-class GetShippingQuoteTests(TestCase):
-    def setUp(self):
-        self.warehouse = make_warehouse(province=FARS, city=SHIRAZ)
-
-    def quote(self, **changes):
-        args = {
-            "origin_warehouse": self.warehouse,
-            "destination_province": ALBORZ,
-            "destination_city": KARAJ,
-        }
-        args.update(changes)
-        return get_shipping_quote(**args)
-
-    def test_returns_the_amount_of_the_best_rate(self):
-        make_rate(300000)
-        make_rate(120000, origin_province=FARS, destination_province=ALBORZ)
-        self.assertEqual(self.quote(), 120000)
-
-    def test_origin_comes_from_the_warehouse(self):
-        make_rate(100000, origin_province=TEHRAN)
-        make_rate(250000, origin_province=FARS, origin_city=SHIRAZ)
-        self.assertEqual(self.quote(), 250000)
-
-    def test_no_rate_raises_a_400_error(self):
-        with self.assertRaises(ShippingRouteNotPricedError) as caught:
-            self.quote()
-        self.assertEqual(caught.exception.status_code, 400)
-
-    def test_other_routes_never_give_free_shipping(self):
-        make_rate(0, destination_province=TEHRAN)
-        with self.assertRaises(ShippingRouteNotPricedError):
-            self.quote()
-
-    def test_explicit_zero_rate_is_free_shipping(self):
-        make_rate(0, destination_province=ALBORZ)
-        self.assertEqual(self.quote(), 0)

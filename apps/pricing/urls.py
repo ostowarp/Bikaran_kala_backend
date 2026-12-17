@@ -5,6 +5,7 @@ from .store_settings import views as settings_views
 from .currencies import seller_views as currency_seller_views
 from .taxes import views as tax_views
 from .shipping import views as shipping_views
+from .shipping import settings_views as shipping_settings_views
 
 urlpatterns = [
     path(
@@ -56,5 +57,10 @@ urlpatterns = [
         "admin/shipping/rates/<int:rate_id>/",
         shipping_views.ShippingRateDetailView.as_view(),
         name="shipping-rate-detail",
+    ),
+    path(
+        "admin/shipping/settings/",
+        shipping_settings_views.ShippingSettingsView.as_view(),
+        name="shipping-settings",
     ),
 ]
