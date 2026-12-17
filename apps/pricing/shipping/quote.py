@@ -1,25 +1,51 @@
-"""Shipping price for one package. Manual rates only for now."""
+"""Shipping price for one package.
 
-from apps.pricing.exceptions import ShippingRouteNotPricedError
+Free above the platform threshold, else the platform default.
+"""
 
-from . import selectors
+from collections import namedtuple
+
+from apps.pricing.exceptions import (
+    PricingValidationError,
+    ShippingRouteNotPricedError,
+)
+
+from .settings_selectors import get_shipping_settings
+
+SOURCE_FREE = "free"
+SOURCE_DEFAULT = "default"
+NOT_SET_MESSAGE = "مبلغ پیش‌فرض ارسال تنظیم نشده است."
+VALUE_MESSAGE = "ارزش ارسال باید عدد صحیح و حداقل ۰ ریال باشد."
+
+ShippingQuote = namedtuple("ShippingQuote", ["amount_rial", "source"])
 
 
 def get_shipping_quote(
-    *, origin_warehouse, destination_province, destination_city
+    *,
+    origin_warehouse,
+    destination_province,
+    destination_city,
+    shipment_value_rial,
 ):
     """Shipping cost in rial for one package leaving one warehouse.
 
-    The origin is the province and city of the warehouse the goods
-    leave from. If no rate matches, an error is raised. Shipping is
-    never silently free.
+    A value equal to or above the free threshold ships for free. Any
+    other value gets the default amount of the platform. If the
+    default is not set, an error is raised: shipping is never
+    silently free. The origin and destination are kept in the
+    signature for the carrier API that comes later.
     """
-    rate = selectors.find_best_rate(
-        origin_province=origin_warehouse.province,
-        origin_city=origin_warehouse.city,
-        destination_province=destination_province,
-        destination_city=destination_city,
-    )
-    if rate is None:
-        raise ShippingRouteNotPricedError()
-    return rate.amount_rial
+    if (
+        isinstance(shipment_value_rial, bool)
+        or not isinstance(shipment_value_rial, int)
+        or shipment_value_rial < 0
+    ):
+        raise PricingValidationError(VALUE_MESSAGE)
+    values = get_shipping_settings()
+    threshold = values["free_threshold_rial"]
+    if threshold is not None and shipment_value_rial >= threshold:
+        return ShippingQuote(0, SOURCE_FREE)
+    default = values["default_amount_rial"]
+    if default is None:
+        raise ShippingRouteNotPricedError(NOT_SET_MESSAGE)
+    return ShippingQuote(default, SOURCE_DEFAULT)
