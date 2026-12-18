@@ -48,6 +48,8 @@ MAX_QUANTITY = Decimal("999999999.999")
 MAX_UNIT_PRICE = Decimal("99999999999999")
 MAX_LINE_AMOUNT = Decimal("1000000000000000")
 MAX_TAX_PERCENT = Decimal("100.00")
+MAX_MANUAL_NAME_LENGTH = 255
+MAX_UNIT_NAME_LENGTH = 100
 
 _SPACES = re.compile(r"\s+")
 _HEX_RE = re.compile(HEX_COLOR_REGEX)
@@ -183,6 +185,25 @@ def clean_text(value, *, label, max_length, required=False):
             f"{label} نباید بیشتر از {max_length} نویسه باشد."
         )
     return text
+
+
+def clean_manual_name(value):
+    """Validate the name of a manual line: required, up to 255 chars."""
+    return clean_text(
+        value,
+        label="نام ردیف",
+        max_length=MAX_MANUAL_NAME_LENGTH,
+        required=True,
+    )
+
+
+def clean_unit_name(value):
+    """Validate the optional unit name of a manual line."""
+    return clean_text(
+        value,
+        label="واحد",
+        max_length=MAX_UNIT_NAME_LENGTH,
+    )
 
 
 def clean_quantity(value, *, allows_decimal=True):

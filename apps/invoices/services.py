@@ -52,6 +52,9 @@ _LINE_KEYS = frozenset(
         "warehouse",
     )
 )
+_MANUAL_KEYS = frozenset(
+    ("name", "quantity", "unit_price", "unit_name", "tax_percent")
+)
 _RECEIVER_KEYS = frozenset(
     ("name", "phone", "province", "city", "address", "postal_code")
 )
@@ -265,10 +268,41 @@ def _clean_note(note):
     return text
 
 
-def _read_line(number, raw, online):
+def _read_manual_line(number, raw):
+    """Check the shape of a line without a variant (a service)."""
+    unknown = sorted(str(key) for key in set(raw) - _MANUAL_KEYS)
+    if unknown:
+        raise rules.InvoiceRuleError(
+            "فیلد ناشناخته: " + ", ".join(unknown)
+        )
+    for key in ("quantity", "unit_price"):
+        if raw.get(key) is None:
+            raise rules.InvoiceRuleError(f"فیلد {key} الزامی است.")
+    percent = raw.get("tax_percent")
+    return {
+        "number": number,
+        "variant": None,
+        "name": rules.clean_manual_name(raw["name"]),
+        "unit_name": rules.clean_unit_name(raw.get("unit_name")),
+        "quantity": raw["quantity"],
+        "unit_price": raw["unit_price"],
+        "tax_percent": 0 if percent is None else percent,
+        "discount": 0,
+        "seller": None,
+        "warehouse": None,
+    }
+
+
+def _read_line(number, raw, online, allow_manual=False):
     """Check the shape of one line; return its values."""
     if not isinstance(raw, dict):
         raise rules.InvoiceRuleError("ساختار ردیف معتبر نیست.")
+    if "name" in raw:
+        if not allow_manual:
+            raise rules.InvoiceRuleError(
+                "ردیف بدون کالا فقط در فروش حضوری مجاز است."
+            )
+        return _read_manual_line(number, raw)
     unknown = sorted(str(key) for key in set(raw) - _LINE_KEYS)
     if unknown:
         raise rules.InvoiceRuleError("فیلد ناشناخته: " + ", ".join(unknown))
@@ -298,7 +332,7 @@ def _read_line(number, raw, online):
     }
 
 
-def _read_lines(lines, online):
+def _read_lines(lines, online, allow_manual=False):
     """Check the count and the shape of the lines; return (entries, errors)."""
     if not isinstance(lines, (list, tuple)) or not lines:
         raise _error("lines", "فاکتور باید حداقل یک ردیف داشته باشد.")
@@ -310,7 +344,9 @@ def _read_lines(lines, online):
     entries, errors = [], []
     for number, raw in enumerate(lines, start=1):
         try:
-            entries.append(_read_line(number, raw, online))
+            entries.append(
+                _read_line(number, raw, online, allow_manual)
+            )
         except rules.InvoiceRuleError as exc:
             errors.append((number, f"ردیف {number}: {exc}"))
     return entries, errors
@@ -416,6 +452,32 @@ def _make_line(
     )
 
 
+def _make_manual_line(entry, store, include_tax):
+    """The unsaved InvoiceLine of a service: no variant, no stock."""
+    quantity = rules.clean_quantity(entry["quantity"])
+    price = rules.clean_unit_price(entry["unit_price"])
+    amounts = rules.calculate_line_amounts(
+        quantity=quantity,
+        unit_price=price,
+        tax_percent=entry["tax_percent"],
+        prices_include_tax=include_tax,
+    )
+    return InvoiceLine(
+        position=entry["number"],
+        variant=None,
+        seller_store=store,
+        product_name=entry["name"],
+        unit_name=entry["unit_name"],
+        seller_store_name=store.name,
+        quantity=quantity,
+        unit_price=int(price),
+        discount_amount=int(amounts["discount_amount"]),
+        tax_percent=amounts["tax_percent"],
+        tax_amount=int(amounts["tax_amount"]),
+        line_total=int(amounts["line_total"]),
+    )
+
+
 def _check_line_warehouse(kind, store, warehouse):
     """Check the warehouse of one line against the rules of its kind."""
     rules.validate_line_warehouse(
@@ -432,17 +494,18 @@ def _check_line_warehouse(kind, store, warehouse):
 def _build_lines(*, kind, store, lines, at, prices_include_tax):
     """Check every line; return the unsaved InvoiceLine objects."""
     online = kind == rules.KIND_ONLINE
-    entries, errors = _read_lines(lines, online)
+    entries, errors = _read_lines(
+        lines, online, allow_manual=kind == rules.KIND_SALE
+    )
     if online:
         sellers = {
             e["seller"].pk for e in entries if e["seller"] is not None
         }
     else:
         sellers = {store.pk}
-    variants, products, configs = _load_sources(entries, sellers)
-    barcodes = _load_barcodes(
-        {entry["variant"].pk for entry in entries}
-    )
+    catalog = [entry for entry in entries if entry["variant"] is not None]
+    variants, products, configs = _load_sources(catalog, sellers)
+    barcodes = _load_barcodes({entry["variant"].pk for entry in catalog})
     if online:
         include_tax = bool(prices_include_tax)
     else:
@@ -453,6 +516,13 @@ def _build_lines(*, kind, store, lines, at, prices_include_tax):
     rows = []
     for entry in entries:
         seller = entry["seller"] if online else store
+        if entry["variant"] is None:
+            try:
+                rows.append(_make_manual_line(entry, store, include_tax))
+            except rules.InvoiceRuleError as exc:
+                number = entry["number"]
+                errors.append((number, f"ردیف {number}: {exc}"))
+            continue
         try:
             variant, store_product = _resolve_product(
                 entry, seller, online, variants, products

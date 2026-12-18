@@ -108,9 +108,22 @@ def _error(field, message):
     return ValidationError({field: [message]})
 
 
+_MANUAL_FIELDS = (
+    "name",
+    "quantity",
+    "unit_price",
+    "unit_name",
+    "tax_percent",
+)
+
+
 def _read_lines(store, rows):
-    """Turn the variant and warehouse ids of the body into objects."""
-    ids = {row["variant_id"] for row in rows}
+    """Turn the variant and warehouse ids of the body into objects.
+
+    A manual line (a service) has a name and no variant; it goes on
+    with its own fields.
+    """
+    ids = {row["variant_id"] for row in rows if "variant_id" in row}
     variants = selectors.find_variants(ids)
     warehouse_ids = {
         row["warehouse_id"]
@@ -120,6 +133,11 @@ def _read_lines(store, rows):
     warehouses = selectors.find_warehouses(store, warehouse_ids)
     lines, errors = [], []
     for number, row in enumerate(rows, start=1):
+        if "name" in row:
+            lines.append(
+                {key: row[key] for key in _MANUAL_FIELDS if key in row}
+            )
+            continue
         variant = variants.get(row["variant_id"])
         if variant is None:
             errors.append(f"ردیف {number}: کالا پیدا نشد.")
@@ -174,8 +192,10 @@ def _take_stock(actor, invoice):
     The lines go in the order of warehouse_id and variant_id, so two
     sales at the same time lock the stock rows in the same order.
     """
-    lines = invoice.lines.select_related("variant", "warehouse").order_by(
-        "warehouse_id", "variant_id", "position"
+    lines = (
+        invoice.lines.filter(variant__isnull=False)
+        .select_related("variant", "warehouse")
+        .order_by("warehouse_id", "variant_id", "position")
     )
     errors = []
     for line in lines:
@@ -218,9 +238,13 @@ def _assign_warehouses(store, lines):
     their goods, then each other line takes a warehouse that holds the
     whole quantity. A line that fits nowhere is reported by its number.
     A line with a bad quantity is left as it is for issue_invoice.
+    A manual line has no goods and no stock; it is left as it is too.
     """
+    goods = [line for line in lines if "variant" in line]
+    if not goods:
+        return list(lines)
     items = selectors.lock_store_stock(
-        store, {line["variant"].pk for line in lines}
+        store, {line["variant"].pk for line in goods}
     )
     free = {(i.warehouse_id, i.variant_id): i.quantity for i in items}
     meta = {i.warehouse_id: i.warehouse for i in items}
@@ -235,7 +259,11 @@ def _assign_warehouses(store, lines):
     result, errors = [], []
     for number, line in enumerate(lines, start=1):
         quantity = _row_quantity(line)
-        if line.get("warehouse") is not None or quantity is None:
+        if (
+            "variant" not in line
+            or line.get("warehouse") is not None
+            or quantity is None
+        ):
             result.append(line)
             continue
         variant_id = line["variant"].pk
