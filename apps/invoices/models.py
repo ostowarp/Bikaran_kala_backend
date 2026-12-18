@@ -295,6 +295,9 @@ class InvoiceLine(models.Model):
     The names and the sku are a frozen copy. The seller store is kept as
     a link and as a name. The name or the phone of the seller person is
     never stored. A correction is made by voiding the invoice.
+
+    A manual line (a service) has no variant and no warehouse: its
+    product_name is the name the seller typed, and it never moves stock.
     """
 
     invoice = models.ForeignKey(
@@ -307,6 +310,8 @@ class InvoiceLine(models.Model):
         "catalog.ProductVariant",
         on_delete=models.PROTECT,
         related_name="invoice_lines",
+        null=True,
+        blank=True,
     )
     seller_store = models.ForeignKey(
         "stores.Store",
@@ -371,6 +376,18 @@ class InvoiceLine(models.Model):
             models.CheckConstraint(
                 condition=Q(tax_percent__gte=0, tax_percent__lte=100),
                 name="invoice_line_tax_percent_range",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(variant__isnull=False) | ~Q(product_name="")
+                ),
+                name="invoice_line_manual_has_name",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(variant__isnull=False) | Q(warehouse__isnull=True)
+                ),
+                name="invoice_line_manual_no_warehouse",
             ),
         ]
 
