@@ -59,3 +59,9 @@ class TipaxLocationsNotSyncedError(TipaxError):
     status_code = status.HTTP_503_SERVICE_UNAVAILABLE
     default_detail = "فهرست شهرهای تیپاکس هنوز دریافت نشده است."
     default_code = "tipax_locations_not_synced"
+
+
+class TipaxSettingsChangedError(TipaxError):
+    status_code = status.HTTP_409_CONFLICT
+    default_detail = "تنظیمات تیپاکس حین دریافت تغییر کرد. دوباره تلاش کنید."
+    default_code = "tipax_settings_changed"
