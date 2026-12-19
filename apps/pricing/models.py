@@ -341,3 +341,79 @@ class PlatformShippingSettings(models.Model):
 
     def __str__(self):
         return "تنظیمات ارسال پلتفرم"
+
+
+class TipaxSettings(models.Model):
+    """Tipax connection settings of the whole platform. Only one row.
+
+    Until the first save there is no row. An empty address or an empty
+    username means "not configured": no call is made to Tipax and there
+    is no default address in the code. The password is plain text and
+    is never returned by the API. synced_base_url is the api_base_url
+    that the cached states and cities were read from.
+    """
+
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1)
+    token_url = models.CharField(max_length=300, blank=True, default="")
+    api_base_url = models.CharField(max_length=300, blank=True, default="")
+    username = models.CharField(max_length=150, blank=True, default="")
+    password = models.CharField(max_length=200, blank=True, default="")
+    synced_base_url = models.CharField(
+        max_length=300, blank=True, default=""
+    )
+    synced_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "تنظیمات تیپاکس"
+        verbose_name_plural = "تنظیمات تیپاکس"
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(id=1),
+                name="pricing_tipax_settings_single_row",
+            ),
+        ]
+
+    def __str__(self):
+        return "تنظیمات تیپاکس"
+
+
+class TipaxState(models.Model):
+    """A state copied from Tipax. It is a cache of external data and
+    not part of our address model. tipax_id is the id Tipax uses.
+    search_title is the normalized title used only for matching.
+    """
+
+    tipax_id = models.IntegerField(unique=True)
+    title = models.CharField(max_length=100)
+    search_title = models.CharField(max_length=100, db_index=True)
+
+    class Meta:
+        verbose_name = "استان تیپاکس"
+        verbose_name_plural = "استان تیپاکس"
+
+    def __str__(self):
+        return self.title
+
+
+class TipaxCity(models.Model):
+    """A city copied from Tipax (cache of external data).
+
+    tipax_state_id is the Tipax state id as a plain number and not a
+    foreign key, because Tipax may send a city without a state.
+    """
+
+    tipax_id = models.IntegerField(unique=True)
+    tipax_state_id = models.IntegerField(
+        null=True, blank=True, db_index=True
+    )
+    title = models.CharField(max_length=100)
+    search_title = models.CharField(max_length=100, db_index=True)
+
+    class Meta:
+        verbose_name = "شهر تیپاکس"
+        verbose_name_plural = "شهر تیپاکس"
+
+    def __str__(self):
+        return self.title
