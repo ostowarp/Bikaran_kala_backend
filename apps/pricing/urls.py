@@ -6,6 +6,7 @@ from .currencies import seller_views as currency_seller_views
 from .taxes import views as tax_views
 from .shipping import views as shipping_views
 from .shipping import settings_views as shipping_settings_views
+from .shipping.tipax import settings_views as tipax_settings_views
 
 urlpatterns = [
     path(
@@ -62,5 +63,15 @@ urlpatterns = [
         "admin/shipping/settings/",
         shipping_settings_views.ShippingSettingsView.as_view(),
         name="shipping-settings",
+    ),
+    path(
+        "admin/shipping/tipax/settings/",
+        tipax_settings_views.TipaxSettingsView.as_view(),
+        name="tipax-settings",
+    ),
+    path(
+        "admin/shipping/tipax/sync/",
+        tipax_settings_views.TipaxSyncView.as_view(),
+        name="tipax-sync",
     ),
 ]
