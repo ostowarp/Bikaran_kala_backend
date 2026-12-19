@@ -41,3 +41,21 @@ class TipaxRequestRejectedError(TipaxError):
 class TipaxBadResponseError(TipaxError):
     default_detail = "پاسخ تیپاکس قابل فهم نبود."
     default_code = "tipax_bad_response"
+
+
+class TipaxCityNotFoundError(TipaxError):
+    status_code = status.HTTP_400_BAD_REQUEST
+    default_detail = "شهر مورد نظر در فهرست تیپاکس پیدا نشد."
+    default_code = "tipax_city_not_found"
+
+
+class TipaxCityAmbiguousError(TipaxError):
+    status_code = status.HTTP_400_BAD_REQUEST
+    default_detail = "نام شهر با بیش از یک شهر تیپاکس مطابقت دارد."
+    default_code = "tipax_city_ambiguous"
+
+
+class TipaxLocationsNotSyncedError(TipaxError):
+    status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+    default_detail = "فهرست شهرهای تیپاکس هنوز دریافت نشده است."
+    default_code = "tipax_locations_not_synced"
