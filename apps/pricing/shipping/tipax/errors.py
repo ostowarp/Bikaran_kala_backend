@@ -1,0 +1,43 @@
+from rest_framework import status
+from rest_framework.exceptions import APIException
+
+
+class TipaxError(APIException):
+    """Base of all Tipax errors. Never carries a password or token.
+
+    upstream_status and upstream_message are for logs only and are
+    not part of the API response.
+    """
+
+    status_code = status.HTTP_502_BAD_GATEWAY
+    default_detail = "خطا در ارتباط با تیپاکس."
+    default_code = "tipax_error"
+    upstream_status = None
+    upstream_message = ""
+
+
+class TipaxNotConfiguredError(TipaxError):
+    status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+    default_detail = "تنظیمات تیپاکس کامل نیست."
+    default_code = "tipax_not_configured"
+
+
+class TipaxNetworkError(TipaxError):
+    status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+    default_detail = "ارتباط با تیپاکس برقرار نشد. دوباره تلاش کنید."
+    default_code = "tipax_network_error"
+
+
+class TipaxAuthError(TipaxError):
+    default_detail = "ورود به تیپاکس انجام نشد."
+    default_code = "tipax_auth_error"
+
+
+class TipaxRequestRejectedError(TipaxError):
+    default_detail = "تیپاکس درخواست را نپذیرفت."
+    default_code = "tipax_request_rejected"
+
+
+class TipaxBadResponseError(TipaxError):
+    default_detail = "پاسخ تیپاکس قابل فهم نبود."
+    default_code = "tipax_bad_response"
