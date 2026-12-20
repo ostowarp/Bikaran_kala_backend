@@ -417,3 +417,71 @@ class TipaxCity(models.Model):
 
     def __str__(self):
         return self.title
+
+
+class TipaxShipment(models.Model):
+    """One Tipax shipment of one store for one online invoice.
+
+    A row is made before the call to Tipax, with status pending.
+    A failed row stays as history and a new attempt makes a new row.
+    The origin point is a plain text copy of what was sent to Tipax.
+    """
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "در انتظار"
+        REGISTERED = "registered", "ثبت شده"
+        FAILED = "failed", "ناموفق"
+
+    invoice = models.ForeignKey(
+        "invoices.Invoice",
+        on_delete=models.PROTECT,
+        related_name="tipax_shipments",
+    )
+    store = models.ForeignKey(
+        "stores.Store",
+        on_delete=models.PROTECT,
+        related_name="tipax_shipments",
+    )
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.PENDING,
+    )
+    secondary_trace_code = models.CharField(max_length=64, unique=True)
+    tracking_code = models.CharField(max_length=64, blank=True)
+    correlation_id = models.CharField(max_length=100, blank=True)
+    error_message = models.TextField(blank=True)
+    origin_latitude = models.CharField(max_length=32)
+    origin_longitude = models.CharField(max_length=32)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "مرسوله تیپاکس"
+        verbose_name_plural = "مرسوله‌های تیپاکس"
+        ordering = ["-id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["invoice", "store"],
+                condition=models.Q(
+                    status__in=["pending", "registered"]
+                ),
+                name="tipax_shipment_one_active_uniq",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    status__in=["pending", "registered", "failed"]
+                ),
+                name="tipax_shipment_status_valid",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    ~models.Q(status="registered")
+                    | ~models.Q(tracking_code="")
+                ),
+                name="tipax_shipment_registered_has_code",
+            ),
+        ]
+
+    def __str__(self):
+        return self.secondary_trace_code
