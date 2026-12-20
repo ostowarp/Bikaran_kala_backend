@@ -5,6 +5,7 @@ outside any transaction. If the answer is lost, the row stays pending
 and nothing is sent again until a person has checked it.
 """
 
+from django.conf import settings
 from django.db import IntegrityError, transaction
 from rest_framework.exceptions import APIException, ValidationError
 
@@ -75,6 +76,7 @@ def register_shipment(*, store, invoice, options, actor=None, client=None):
     origin, destination, parcel = _prepare(store, invoice, options)
     if client is None:
         client = _make_client()
+    success_url, failure_url = _callback_urls()
     attempt = _next_attempt(invoice, store)
     code = rules.secondary_trace_code(invoice.pk, store.pk, attempt)
     order = rules.build_order(
@@ -83,6 +85,8 @@ def register_shipment(*, store, invoice, options, actor=None, client=None):
         destination=destination,
         parcel=parcel,
         options=options,
+        success_url=success_url,
+        failure_url=failure_url,
     )
     shipment = _create_pending(invoice, store, code, origin)
     return _send(client, shipment, order, actor)
@@ -153,6 +157,16 @@ def _make_client():
     if not all(used):
         raise TipaxNotConfiguredError()
     return TipaxClient(*used)
+
+
+def _callback_urls():
+    try:
+        return (
+            rules.clean_callback_url(settings.TIPAX_SUCCESS_CALLBACK_URL),
+            rules.clean_callback_url(settings.TIPAX_FAILURE_CALLBACK_URL),
+        )
+    except rules.ShipmentRuleError:
+        raise TipaxNotConfiguredError() from None
 
 
 def _next_attempt(invoice, store):

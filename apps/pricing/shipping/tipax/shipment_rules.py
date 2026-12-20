@@ -9,6 +9,7 @@ kilograms, size in centimeters and value in rials.
 
 import re
 from decimal import ROUND_HALF_UP, Decimal
+from urllib.parse import urlsplit
 
 from apps.accounts.identifiers import normalize_phone_number
 
@@ -21,6 +22,8 @@ SIZE_PLACES = Decimal("0.1")
 TRACKING_CODE_MAX_LENGTH = 64
 CORRELATION_MAX_LENGTH = 100
 CODE_PREFIX = "bk"
+CALLBACK_URL_MAX_LENGTH = 500
+MSG_BAD_CALLBACK = "آدرس بازگشتی تیپاکس معتبر نیست."
 
 _MOBILE_RE = re.compile(r"09[0-9]{9}")
 _COORDINATE_RE = re.compile(r"-?[0-9]{1,3}(\.[0-9]{1,12})?")
@@ -145,11 +148,44 @@ def clean_longitude(value):
     return _coordinate(value, "طول جغرافیایی", 180)
 
 
+def _is_good_callback(text):
+    if not text or len(text) > CALLBACK_URL_MAX_LENGTH:
+        return False
+    if not text.isascii() or re.search(r"\s", text):
+        return False
+    try:
+        parts = urlsplit(text)
+        return parts.scheme == "https" and bool(parts.hostname)
+    except ValueError:
+        return False
+
+
+def clean_callback_url(value):
+    """Return the callback url trimmed, or raise ShipmentRuleError.
+
+    Tipax needs a public https url with a host name. Spaces and
+    non ASCII characters are refused.
+    """
+    text = value.strip() if isinstance(value, str) else ""
+    if not _is_good_callback(text):
+        raise ShipmentRuleError(MSG_BAD_CALLBACK)
+    return text
+
+
 def _beneficiary(party):
     return {"fullName": party["name"], "mobile": party["mobile"]}
 
 
-def build_order(*, trace_code, origin, destination, parcel, options):
+def build_order(
+    *,
+    trace_code,
+    origin,
+    destination,
+    parcel,
+    options,
+    success_url,
+    failure_url,
+):
     """The body of the OmOrder call, with one package."""
     package = {
         "origin": {
@@ -184,7 +220,12 @@ def build_order(*, trace_code, origin, destination, parcel, options):
     }
     if parcel["height"] is not None:
         package["height"] = float(parcel["height"])
-    return {"secondaryTraceCode": trace_code, "packages": [package]}
+    return {
+        "secondaryTraceCode": trace_code,
+        "successCallbackUrl": success_url,
+        "failureCallbackUrl": failure_url,
+        "packages": [package],
+    }
 
 
 def _text_id(value):

@@ -4,6 +4,7 @@ import json
 from unittest import mock
 
 from django.db import connection
+from django.test import override_settings
 from rest_framework.exceptions import NotFound, ValidationError
 
 from apps.access.factories import make_store
@@ -49,6 +50,8 @@ SELLER_MOBILE = "09361112233"
 LANDLINE = "02112345678"
 AUDIT_OK = "pricing.tipax_shipment_registered"
 AUDIT_FAILED = "pricing.tipax_shipment_failed"
+SUCCESS_URL = "https://example.com/api/order/callback/success"
+FAILURE_URL = "https://example.com/api/order/callback/failure"
 
 OPTIONS = {
     "service_id": 7,
@@ -77,6 +80,12 @@ class ServiceTestBase(CityTestBase):
         super().setUp()
         clear_token_cache()
         self.addCleanup(clear_token_cache)
+        override = override_settings(
+            TIPAX_SUCCESS_CALLBACK_URL=SUCCESS_URL,
+            TIPAX_FAILURE_CALLBACK_URL=FAILURE_URL,
+        )
+        override.enable()
+        self.addCleanup(override.disable)
         self.buyer, self.store = make_store()
         self.store.name = "Shop A"
         self.set_phones(STORE_MOBILE, SELLER_MOBILE)

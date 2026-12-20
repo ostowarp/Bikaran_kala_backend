@@ -237,6 +237,8 @@ class CoordinateTests(SimpleTestCase):
 def parts(**changes):
     values = {
         "trace_code": "bk-12-3-1",
+        "success_url": "https://example.com/ok",
+        "failure_url": "https://example.com/no",
         "origin": {
             "city_id": 1262,
             "name": "Shop Name",
@@ -316,7 +318,12 @@ class BuildOrderTests(SimpleTestCase):
         }
         self.assertEqual(
             body,
-            {"secondaryTraceCode": "bk-12-3-1", "packages": [package]},
+            {
+                "secondaryTraceCode": "bk-12-3-1",
+                "successCallbackUrl": "https://example.com/ok",
+                "failureCallbackUrl": "https://example.com/no",
+                "packages": [package],
+            },
         )
 
     def test_types(self):
