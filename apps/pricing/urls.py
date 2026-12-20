@@ -7,6 +7,7 @@ from .taxes import views as tax_views
 from .shipping import views as shipping_views
 from .shipping import settings_views as shipping_settings_views
 from .shipping.tipax import settings_views as tipax_settings_views
+from .shipping.tipax import city_report_views as tipax_city_report_views
 
 urlpatterns = [
     path(
@@ -73,5 +74,10 @@ urlpatterns = [
         "admin/shipping/tipax/sync/",
         tipax_settings_views.TipaxSyncView.as_view(),
         name="tipax-sync",
+    ),
+    path(
+        "admin/shipping/tipax/city-report/",
+        tipax_city_report_views.TipaxCityReportView.as_view(),
+        name="tipax-city-report",
     ),
 ]
