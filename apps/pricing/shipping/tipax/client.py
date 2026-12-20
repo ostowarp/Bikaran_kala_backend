@@ -25,6 +25,8 @@ TIMEOUT_SECONDS = 30
 EARLY_RENEW_SECONDS = 300
 STATES_PATH = "/api/OM/v4/States"
 CITIES_PATH = "/api/OM/v4/Cities"
+SERVICES_PATH = "/api/OM/v4/Pricing/GetServicesList"
+PRICING_PATH = "/api/OM/v4/Pricing"
 
 _TOKENS = {}
 _LOCK = threading.Lock()
@@ -119,6 +121,14 @@ class TipaxClient:
 
     def get_cities(self):
         return self._as_list(self.request("GET", CITIES_PATH))
+
+    def get_services_list(self):
+        return self._as_list(self.request("POST", SERVICES_PATH))
+
+    def get_prices(self, package_inputs):
+        body = {"packageInputs": package_inputs}
+        data = self.request("POST", PRICING_PATH, body)
+        return self._as_list(data)
 
     def request(self, method, path, body=None, idempotent=None):
         """Call the API. Only idempotent requests are retried after a
