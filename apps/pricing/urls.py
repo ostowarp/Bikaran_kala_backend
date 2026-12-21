@@ -9,6 +9,7 @@ from .shipping import settings_views as shipping_settings_views
 from .shipping.tipax import settings_views as tipax_settings_views
 from .shipping.tipax import city_report_views as tipax_city_report_views
 from .shipping.tipax import shipment_views as tipax_shipment_views
+from .shipping.tipax import shipment_refresh_views as tipax_refresh_views
 
 urlpatterns = [
     path(
@@ -85,5 +86,11 @@ urlpatterns = [
         "stores/<int:store_id>/invoices/<int:invoice_id>/tipax-shipment/",
         tipax_shipment_views.TipaxShipmentView.as_view(),
         name="tipax-shipment",
+    ),
+    path(
+        "stores/<int:store_id>/invoices/<int:invoice_id>/"
+        "tipax-shipment/refresh/",
+        tipax_refresh_views.TipaxShipmentRefreshView.as_view(),
+        name="tipax-shipment-refresh",
     ),
 ]
