@@ -11,7 +11,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 from .errors import (
     TipaxAuthError,
@@ -27,6 +27,9 @@ STATES_PATH = "/api/OM/v4/States"
 CITIES_PATH = "/api/OM/v4/Cities"
 SERVICES_PATH = "/api/OM/v4/Pricing/GetServicesList"
 PRICING_PATH = "/api/OM/v4/Pricing"
+ORDER_PATH = "/api/OM/v4/OmOrder"
+TRACKING_PATH = "/api/OM/v4/Tracking/BySecondaryTraceCode"
+CONTENTS_PATH = "/api/OM/v4/PackingType/GetPackagingContents"
 
 _TOKENS = {}
 _LOCK = threading.Lock()
@@ -129,6 +132,32 @@ class TipaxClient:
         body = {"packageInputs": package_inputs}
         data = self.request("POST", PRICING_PATH, body)
         return self._as_list(data)
+
+    def get_packaging_contents(self):
+        return self._as_list(self.request("GET", CONTENTS_PATH))
+
+    def register_order(self, order):
+        """Register parcels with one POST that is never retried.
+
+        A lost answer may hide a registered order, so the caller must
+        ask by secondary trace code before it sends the order again.
+        """
+        if not isinstance(order, dict):
+            raise ValueError("order must be a dict.")
+        data = self.request("POST", ORDER_PATH, order, idempotent=False)
+        return self._as_dict(data)
+
+    def get_tracking_by_secondary(self, secondary_trace_code):
+        """Ask Tipax about a parcel by our own trace code.
+
+        It only reads, so a network failure is retried once. The shape
+        of the answer is not documented; it is returned as sent.
+        """
+        code = secondary_trace_code
+        if not isinstance(code, str) or not code.strip():
+            raise ValueError("secondary_trace_code is required.")
+        path = TRACKING_PATH + "/" + quote(code.strip(), safe="")
+        return self.request("POST", path, idempotent=True)
 
     def request(self, method, path, body=None, idempotent=None):
         """Call the API. Only idempotent requests are retried after a
@@ -272,5 +301,11 @@ class TipaxClient:
     def _as_list(data):
         is_list = isinstance(data, list)
         if not is_list or not all(isinstance(i, dict) for i in data):
+            raise TipaxBadResponseError()
+        return data
+
+    @staticmethod
+    def _as_dict(data):
+        if not isinstance(data, dict):
             raise TipaxBadResponseError()
         return data

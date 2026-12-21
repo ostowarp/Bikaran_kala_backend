@@ -210,6 +210,17 @@ CORS_ALLOWED_ORIGINS = config(
     cast=Csv(),
 )
 
+# --- Tipax ---
+# Urls sent to Tipax with every order. They must be public https urls.
+TIPAX_SUCCESS_CALLBACK_URL = config(
+    "TIPAX_SUCCESS_CALLBACK_URL",
+    default="",
+)
+TIPAX_FAILURE_CALLBACK_URL = config(
+    "TIPAX_FAILURE_CALLBACK_URL",
+    default="",
+)
+
 AUTH_USER_MODEL = "accounts.User"  # برچسب اپ است، نه apps.accounts.User
 
 AUTHENTICATION_BACKENDS = [
