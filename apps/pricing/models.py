@@ -431,6 +431,7 @@ class TipaxShipment(models.Model):
         PENDING = "pending", "در انتظار"
         REGISTERED = "registered", "ثبت شده"
         FAILED = "failed", "ناموفق"
+        CANCELLED = "cancelled", "\u0644\u063a\u0648 \u0634\u062f\u0647"
 
     invoice = models.ForeignKey(
         "invoices.Invoice",
@@ -470,7 +471,12 @@ class TipaxShipment(models.Model):
             ),
             models.CheckConstraint(
                 condition=models.Q(
-                    status__in=["pending", "registered", "failed"]
+                    status__in=[
+                        "pending",
+                        "registered",
+                        "failed",
+                        "cancelled",
+                    ]
                 ),
                 name="tipax_shipment_status_valid",
             ),

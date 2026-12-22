@@ -59,7 +59,7 @@ class ShipmentModelTests(ShipmentModelBase):
     def test_status_values(self):
         self.assertEqual(
             set(TipaxShipment.Status.values),
-            {"pending", "registered", "failed"},
+            {"pending", "registered", "failed", "cancelled"},
         )
 
     def test_defaults(self):
