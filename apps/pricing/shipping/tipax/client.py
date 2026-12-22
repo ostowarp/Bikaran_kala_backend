@@ -95,6 +95,7 @@ def _message(raw):
 
 
 TRACKING_CODES_PATH = "/api/OM/v4/Tracking/ByTrackingCode"
+CANCEL_PATH = "/api/OM/v4/Parcels/Cancel"
 
 
 class TipaxClient:
@@ -180,9 +181,23 @@ class TipaxClient:
         )
         return self._as_list(data)
 
-    def request(self, method, path, body=None, idempotent=None):
+    def cancel_parcel(self, tracking_code):
+        """Ask Tipax to cancel one parcel by its tracking code.
+
+        Tipax answers with a short text, so the body is not parsed and
+        any 2xx answer counts. A lost answer is never retried because
+        the caller must not guess whether the parcel was cancelled.
+        """
+        code = tracking_code
+        if not isinstance(code, str) or not code.strip():
+            raise ValueError("tracking_code is required.")
+        path = CANCEL_PATH + "/" + quote(code.strip(), safe="")
+        return self.request("PUT", path, idempotent=False, parse=False)
+
+    def request(self, method, path, body=None, idempotent=None, parse=True):
         """Call the API. Only idempotent requests are retried after a
         network failure. By default only GET is idempotent.
+        When parse is False, any 2xx body is returned unparsed.
         """
         method = method.upper()
         if idempotent is None:
@@ -207,7 +222,9 @@ class TipaxClient:
                 token = self._login()
                 relogged = True
                 continue
-            return self._unwrap(status, raw, token)
+            if parse:
+                return self._unwrap(status, raw, token)
+            return self._unwrap_text(status, raw, token)
 
     def _call(self, method, url, data, token=None):
         headers = {"Accept": "application/json"}
@@ -287,6 +304,33 @@ class TipaxClient:
             if "result" in payload and "totalCount" in payload:
                 return payload["result"]
         return payload
+
+    def _unwrap_text(self, status, raw, token):
+        """Accept a 2xx answer unless its body says it failed.
+
+        The body is a short text. Only a JSON object with isSuccess
+        set to false is refused. Any other body counts as success.
+        """
+        if not 200 <= status < 300:
+            raise self._fail(
+                TipaxRequestRejectedError, status, raw, token
+            )
+        if self._says_failed(raw):
+            raise self._fail(
+                TipaxRequestRejectedError, status, raw, token
+            )
+        return raw
+
+    @staticmethod
+    def _says_failed(raw):
+        try:
+            payload = json.loads(raw.decode("utf-8"))
+        except ValueError:
+            return False
+        return (
+            isinstance(payload, dict)
+            and payload.get("isSuccess") is False
+        )
 
     def _parse_json(self, raw):
         try:
