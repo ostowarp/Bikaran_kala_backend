@@ -94,6 +94,9 @@ def _message(raw):
     return text
 
 
+TRACKING_CODES_PATH = "/api/OM/v4/Tracking/ByTrackingCode"
+
+
 class TipaxClient:
     def __init__(
         self,
@@ -158,6 +161,24 @@ class TipaxClient:
             raise ValueError("secondary_trace_code is required.")
         path = TRACKING_PATH + "/" + quote(code.strip(), safe="")
         return self.request("POST", path, idempotent=True)
+
+    def get_tracking_by_codes(self, tracking_codes):
+        """Ask Tipax about several parcels by their tracking codes.
+
+        It only reads, so a network failure is retried once. The answer
+        is a list of records. It is empty when Tipax knows none of them.
+        """
+        codes = tracking_codes
+        if not isinstance(codes, (list, tuple)) or not codes:
+            raise ValueError("tracking_codes is required.")
+        for code in codes:
+            if not isinstance(code, str) or not code.strip():
+                raise ValueError("tracking_codes is required.")
+        body = [code.strip() for code in codes]
+        data = self.request(
+            "POST", TRACKING_CODES_PATH, body, idempotent=True
+        )
+        return self._as_list(data)
 
     def request(self, method, path, body=None, idempotent=None):
         """Call the API. Only idempotent requests are retried after a
