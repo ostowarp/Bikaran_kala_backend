@@ -9,6 +9,7 @@ from apps.catalog.models import ProductVariant, StoreProduct, VariantBarcode
 from apps.core.audit import log_event
 from apps.inventory.stock import services as stock_services
 from apps.pricing.models import StorePricingSettings
+from apps.pricing.shipping.quote import get_shipping_quote
 from apps.pricing.taxes.selectors import (
     IN_STORE,
     ONLINE,
@@ -546,16 +547,35 @@ def _build_lines(*, kind, store, lines, at, prices_include_tax):
     return rows
 
 
-def _totals(rows):
-    total = sum(row.line_total for row in rows)
+def _totals(rows, shipping=0):
+    goods = sum(row.line_total for row in rows)
     discount = sum(row.discount_amount for row in rows)
     tax = sum(row.tax_amount for row in rows)
     return {
-        "subtotal": total + discount - tax,
+        "subtotal": goods + discount - tax,
         "discount_total": discount,
         "tax_total": tax,
-        "total": total,
+        "shipping_total": shipping,
+        "total": goods + shipping,
     }
+
+
+def _shipping_total(rows, values):
+    """Shipping fee in rial: one package per seller store."""
+    packages = {}
+    for row in rows:
+        key = row.seller_store_id
+        packages[key] = packages.get(key, 0) + row.line_total
+    total = 0
+    for value in packages.values():
+        quote = get_shipping_quote(
+            origin_warehouse=None,
+            destination_province=values["delivery_province"],
+            destination_city=values["delivery_city"],
+            shipment_value_rial=value,
+        )
+        total += quote.amount_rial
+    return total
 
 
 def issue_invoice(
@@ -573,6 +593,7 @@ def issue_invoice(
     note="",
     issued_at=None,
     prices_include_tax=None,
+    charge_shipping=False,
 ):
     """Create one invoice with its lines in a single transaction.
 
@@ -584,6 +605,8 @@ def issue_invoice(
         raise ValueError("actor is required.")
     issued_at = issued_at or timezone.now()
     online = kind == rules.KIND_ONLINE
+    if charge_shipping and not online:
+        raise ValueError("charge_shipping is only for online invoices.")
     with transaction.atomic():
         values = _header_values(
             kind=kind,
@@ -604,6 +627,9 @@ def issue_invoice(
             at=issued_at,
             prices_include_tax=prices_include_tax,
         )
+        shipping = (
+            _shipping_total(rows, values) if charge_shipping else 0
+        )
         number = next_number(store, kind)
         invoice = Invoice.objects.create(
             kind=kind,
@@ -618,7 +644,7 @@ def issue_invoice(
             created_by=actor,
             note=note,
             **values,
-            **_totals(rows),
+            **_totals(rows, shipping),
         )
         for row in rows:
             row.invoice = invoice
@@ -633,6 +659,7 @@ def issue_invoice(
                 "number": number,
                 "line_count": len(rows),
                 "total": invoice.total,
+                "shipping_total": invoice.shipping_total,
             },
         )
     return invoice
