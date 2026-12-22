@@ -130,6 +130,7 @@ class OnlineHeaderTests(OnlineBase):
             "number": 1,
             "line_count": 1,
             "total": 100000,
+            "shipping_total": 0,
         }
         self.assertEqual(call["metadata"], expected)
 
