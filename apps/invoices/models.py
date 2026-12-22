@@ -21,7 +21,7 @@ class Invoice(models.Model):
     The text columns (issuer, counterparty, delivery) are a frozen copy,
     so later edits of a store or a customer never change an old invoice.
     Money is whole rials. The amounts follow this rule:
-        total = subtotal - discount_total + tax_total
+        total = subtotal - discount_total + tax_total + shipping_total
     store kinds -> issued by one store, with the identity of that store.
     online kind -> issued in the name of the platform, with no store.
     """
@@ -134,6 +134,8 @@ class Invoice(models.Model):
     subtotal = models.BigIntegerField(default=0)
     discount_total = models.BigIntegerField(default=0)
     tax_total = models.BigIntegerField(default=0)
+    # Shipping fee in rial: only an online invoice has it.
+    shipping_total = models.BigIntegerField(default=0)
     total = models.BigIntegerField(default=0)
     note = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -247,15 +249,23 @@ class Invoice(models.Model):
                     subtotal__gte=0,
                     discount_total__gte=0,
                     tax_total__gte=0,
+                    shipping_total__gte=0,
                     total__gte=0,
                 ),
                 name="invoice_amounts_non_negative",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(kind=rules.KIND_ONLINE) | Q(shipping_total=0)
+                ),
+                name="invoice_shipping_only_online",
             ),
             models.CheckConstraint(
                 condition=Q(
                     total=F("subtotal")
                     - F("discount_total")
                     + F("tax_total")
+                    + F("shipping_total")
                 ),
                 name="invoice_total_matches_parts",
             ),
