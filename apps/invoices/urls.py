@@ -4,6 +4,7 @@ from .online.views import (
     OnlineCheckoutPlaceView,
     OnlineCheckoutPreviewView,
     OnlineOrderCancelView,
+    OnlinePlatformOrderCancelView,
     OnlineStoreOrderCancelView,
 )
 from .platform.views import PlatformPrintSettingsView, PlatformProfileView
@@ -72,5 +73,10 @@ urlpatterns = [
         "stores/<int:pk>/online-orders/<int:invoice_id>/cancel/",
         OnlineStoreOrderCancelView.as_view(),
         name="store-online-order-cancel",
+    ),
+    path(
+        "admin/online-orders/<int:invoice_id>/cancel/",
+        OnlinePlatformOrderCancelView.as_view(),
+        name="admin-online-order-cancel",
     ),
 ]

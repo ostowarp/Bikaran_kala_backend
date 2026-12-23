@@ -154,3 +154,15 @@ def cancel_store_order(*, store, actor, invoice_id):
         return _cancel_locked(
             invoice, actor=actor, by="store", store=store
         )
+
+
+def cancel_platform_order(*, actor, invoice_id):
+    """Cancel any online order for the platform: (invoice, refunded).
+
+    A missing order is a 404. An order with the goods of several
+    sellers is cancelled as a whole. The rest is as in cancel_order.
+    The view checks the permission of the actor.
+    """
+    with transaction.atomic():
+        invoice = _lock_online(pk=invoice_id)
+        return _cancel_locked(invoice, actor=actor, by="platform")

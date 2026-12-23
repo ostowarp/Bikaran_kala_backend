@@ -5,7 +5,10 @@ from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.access.permissions import get_store_with_permission
+from apps.access.permissions import (
+    get_store_with_permission,
+    require_platform_permission,
+)
 
 from . import cancelling, placing, services
 from .serializers import (
@@ -17,6 +20,7 @@ from .serializers import (
 )
 
 VOID_CODE = "sales.sale.void"
+CANCEL_CODE = "platform.orders.order.cancel"
 
 
 class OnlineCheckoutPreviewView(APIView):
@@ -101,6 +105,26 @@ class OnlineStoreOrderCancelView(APIView):
         store = get_store_with_permission(request.user, pk, VOID_CODE)
         invoice, refunded = cancelling.cancel_store_order(
             store=store, actor=request.user, invoice_id=invoice_id
+        )
+        invoice.refunded = refunded
+        return Response(CancelledOrderSerializer(invoice).data)
+
+
+class OnlinePlatformOrderCancelView(APIView):
+    """A platform employee cancels any paid online order."""
+
+    parser_classes = [JSONParser]
+
+    @extend_schema(
+        request=None,
+        responses={200: CancelledOrderSerializer},
+    )
+    def post(self, request, invoice_id):
+        # Reading the body makes a body that is not JSON a 415.
+        _ = request.data
+        require_platform_permission(request.user, CANCEL_CODE)
+        invoice, refunded = cancelling.cancel_platform_order(
+            actor=request.user, invoice_id=invoice_id
         )
         invoice.refunded = refunded
         return Response(CancelledOrderSerializer(invoice).data)
