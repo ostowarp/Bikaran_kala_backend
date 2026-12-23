@@ -1,22 +1,23 @@
 """Cancel an online order: void the invoice, return the stock, refund.
 
-Only the buyer of the order may cancel it, and only while no Tipax
-parcel of it is waiting or registered. It is all one transaction: if a
-line cannot go back or the refund fails, nothing is changed. A second
-cancel of the same order changes nothing. There is no permission check
-here: the buyer only has to be logged in.
+The buyer of the order may cancel it. So may the one seller of an order
+that has goods of no other seller; the view checks his permission. It
+works only while no Tipax parcel of it is waiting or registered. It is
+all one transaction: if a line cannot go back or the refund fails,
+nothing is changed. A second cancel of the same order changes nothing.
 """
 from django.db import transaction
+from django.db.models import Exists, OuterRef
 from rest_framework.exceptions import NotFound, ValidationError
 
 from apps.core.audit import log_event
 from apps.inventory.stock import services as stock_services
 from apps.invoices import rules
-from apps.invoices.models import Invoice
+from apps.invoices.models import Invoice, InvoiceLine
 from apps.invoices.sales import services as sale_services
 from apps.pricing.models import TipaxShipment
 
-from .errors import ShipmentStarted
+from .errors import MultiSellerOrder, ShipmentStarted
 from .gateway import get_gateway
 
 CANCELLED = "invoice.online_cancelled"
@@ -66,6 +67,60 @@ def _return_stock(actor, invoice):
         raise ValidationError({"lines": [text for _, text in errors]})
 
 
+def _lock_online(*conditions, **filters):
+    """Lock one online invoice; a missing one is a 404."""
+    invoice = (
+        Invoice.objects.select_for_update()
+        .filter(*conditions, kind=rules.KIND_ONLINE, **filters)
+        .first()
+    )
+    if invoice is None:
+        raise NotFound()
+    return invoice
+
+
+def _require_one_seller(invoice):
+    """A seller may cancel only an order with the goods of one seller."""
+    sellers = (
+        invoice.lines.filter(variant__isnull=False)
+        .order_by()
+        .values("seller_store_id")
+        .distinct()
+        .count()
+    )
+    if sellers > 1:
+        raise MultiSellerOrder()
+
+
+def _cancel_locked(invoice, *, actor, by, store=None):
+    """The steps after the lock; call it inside the transaction."""
+    if invoice.status == rules.STATUS_VOID:
+        return invoice, False
+    if TipaxShipment.objects.filter(
+        invoice=invoice, status__in=BLOCKING
+    ).exists():
+        raise ShipmentStarted()
+    gateway = get_gateway()
+    _return_stock(actor, invoice)
+    reference = gateway.refund(invoice.total, f"invoice-{invoice.pk}")
+    invoice.status = rules.STATUS_VOID
+    invoice.save(update_fields=["status"])
+    log_event(
+        action=CANCELLED,
+        actor=actor,
+        store=store,
+        target=invoice,
+        metadata={
+            "number": invoice.number,
+            "total": invoice.total,
+            "gateway": gateway.name,
+            "refund_reference": reference,
+            "by": by,
+        },
+    )
+    return invoice, True
+
+
 def cancel_order(*, buyer, invoice_id):
     """Cancel one order of the buyer; return (invoice, refunded).
 
@@ -77,33 +132,25 @@ def cancel_order(*, buyer, invoice_id):
     money back (502 when it fails) and the invoice becomes void.
     """
     with transaction.atomic():
-        invoice = (
-            Invoice.objects.select_for_update()
-            .filter(kind=rules.KIND_ONLINE, buyer=buyer, pk=invoice_id)
-            .first()
+        invoice = _lock_online(buyer=buyer, pk=invoice_id)
+        return _cancel_locked(invoice, actor=buyer, by="buyer")
+
+
+def cancel_store_order(*, store, actor, invoice_id):
+    """Cancel an order for its one seller; return (invoice, refunded).
+
+    The order must have a line of this store, else it is a 404. If it
+    has the goods of more than one seller the answer is 409 and nothing
+    changes: a part cancel is not made yet. The rest is as in
+    cancel_order. The view checks the permission of the actor.
+    """
+    sold = InvoiceLine.objects.filter(
+        invoice=OuterRef("pk"), seller_store=store
+    )
+    with transaction.atomic():
+        invoice = _lock_online(Exists(sold), pk=invoice_id)
+        if invoice.status != rules.STATUS_VOID:
+            _require_one_seller(invoice)
+        return _cancel_locked(
+            invoice, actor=actor, by="store", store=store
         )
-        if invoice is None:
-            raise NotFound()
-        if invoice.status == rules.STATUS_VOID:
-            return invoice, False
-        if TipaxShipment.objects.filter(
-            invoice=invoice, status__in=BLOCKING
-        ).exists():
-            raise ShipmentStarted()
-        gateway = get_gateway()
-        _return_stock(buyer, invoice)
-        reference = gateway.refund(invoice.total, f"invoice-{invoice.pk}")
-        invoice.status = rules.STATUS_VOID
-        invoice.save(update_fields=["status"])
-        log_event(
-            action=CANCELLED,
-            actor=buyer,
-            target=invoice,
-            metadata={
-                "number": invoice.number,
-                "total": invoice.total,
-                "gateway": gateway.name,
-                "refund_reference": reference,
-            },
-        )
-    return invoice, True

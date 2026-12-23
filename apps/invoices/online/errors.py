@@ -43,3 +43,13 @@ class ShipmentStarted(APIException):
     status_code = status.HTTP_409_CONFLICT
     default_detail = "ارسال این سفارش شروع شده و لغو آن ممکن نیست."
     default_code = "shipment_started"
+
+
+class MultiSellerOrder(APIException):
+    """The order has the goods of more than one seller."""
+
+    status_code = status.HTTP_409_CONFLICT
+    default_detail = (
+        "این سفارش کالای چند فروشنده دارد و لغو آن ممکن نیست."
+    )
+    default_code = "multi_seller_order"
