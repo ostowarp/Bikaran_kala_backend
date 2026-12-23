@@ -1,0 +1,161 @@
+"""Price and preview of an online order.
+
+The buyer sends the variant, the seller store and the quantity of each
+row. The server finds the price of every line and the warehouse that
+holds the goods. Nothing is saved and no stock is locked here.
+"""
+from django.utils import timezone
+from rest_framework.exceptions import ValidationError
+
+from apps.catalog.models import CatalogProduct
+from apps.invoices import services as invoice_services
+from apps.invoices.sales import services as sale_services
+from apps.sellers.models import SellerStatus
+from apps.stores.models import StoreStatus
+
+from . import selectors
+
+_NO_VARIANT = "کالا پیدا نشد."
+_NO_STORE = "فروشگاه فروشنده پیدا نشد."
+_VARIANT_OFF = "این کالا غیرفعال است."
+_STORE_OFF = "فروشگاه فروشنده فعال نیست."
+_NOT_ONLINE = "این کالا برای فروش آنلاین عرضه نشده است."
+_NO_STOCK = "موجودی هیچ انباری برای این تعداد کافی نیست."
+
+
+def _problem(variant, store):
+    """Why a row cannot be sold; None when it can."""
+    if variant is None:
+        return _NO_VARIANT
+    if store is None:
+        return _NO_STORE
+    product = variant.product
+    if (
+        not variant.is_active
+        or not product.is_active
+        or product.status != CatalogProduct.Status.APPROVED
+    ):
+        return _VARIANT_OFF
+    if store.status != StoreStatus.ACTIVE:
+        return _STORE_OFF
+    if store.seller.status != SellerStatus.ACTIVE:
+        return _STORE_OFF
+    return None
+
+
+def _screen(rows):
+    """Turn the rows into lines; a row that cannot be sold is None."""
+    variants = selectors.find_variants({r["variant_id"] for r in rows})
+    stores = selectors.find_stores({r["seller_store_id"] for r in rows})
+    offline = selectors.list_offline_offers(
+        {r["seller_store_id"] for r in rows},
+        {r["variant_id"] for r in rows},
+    )
+    lines, errors = [], []
+    for number, row in enumerate(rows, start=1):
+        variant = variants.get(row["variant_id"])
+        store = stores.get(row["seller_store_id"])
+        text = _problem(variant, store)
+        if text is None and (store.pk, variant.pk) in offline:
+            text = _NOT_ONLINE
+        if text is not None:
+            errors.append(f"ردیف {number}: {text}")
+            lines.append(None)
+            continue
+        lines.append(
+            {
+                "variant": variant,
+                "seller_store": store,
+                "quantity": row["quantity"],
+            }
+        )
+    return lines, errors
+
+
+def _price(lines, at):
+    """Give every line its server price, one seller at a time.
+
+    The lines keep their places, so the row numbers stay the same.
+    """
+    groups = {}
+    for index, line in enumerate(lines):
+        if line is not None:
+            groups.setdefault(line["seller_store"].pk, []).append(index)
+    priced, errors = list(lines), []
+    for indexes in groups.values():
+        store = lines[indexes[0]]["seller_store"]
+        try:
+            result = sale_services.price_lines(
+                store,
+                [lines[i] for i in indexes],
+                at=at,
+                numbers=[i + 1 for i in indexes],
+            )
+        except ValidationError as exc:
+            errors.extend(str(text) for text in exc.detail["lines"])
+            continue
+        for index, line in zip(indexes, result):
+            priced[index] = line
+    return priced, errors
+
+
+def _free_stock(items):
+    """Free quantity of each seller as {seller: {(warehouse, variant): n}}."""
+    free, meta = {}, {}
+    for item in items:
+        seller_free = free.setdefault(item.owner_id, {})
+        seller_free[(item.warehouse_id, item.variant_id)] = item.quantity
+        meta[item.warehouse_id] = item.warehouse
+    return free, meta
+
+
+def _assign_warehouses(lines, items):
+    """Give every line the warehouse that holds the whole quantity.
+
+    Goods of one seller are never counted for another seller. A line
+    with a bad quantity is left as it is; the invoice rules report it.
+    """
+    free, meta = _free_stock(items)
+    result, errors = [], []
+    for number, line in enumerate(lines, start=1):
+        quantity = sale_services._row_quantity(line)
+        if quantity is None:
+            result.append(line)
+            continue
+        variant_id = line["variant"].pk
+        seller_free = free.get(line["seller_store"].pk, {})
+        found = sale_services._pick_warehouse(
+            seller_free, meta, variant_id, quantity
+        )
+        if found is None:
+            errors.append(f"ردیف {number}: {_NO_STOCK}")
+            continue
+        seller_free[(found, variant_id)] -= quantity
+        result.append({**line, "warehouse": meta[found]})
+    if errors:
+        raise ValidationError({"lines": errors})
+    return result
+
+
+def preview_checkout(*, buyer, receiver, rows, at=None):
+    """Price an online order and return (lines, totals); save nothing.
+
+    Every row is a dict with variant_id, seller_store_id and quantity.
+    A bad row is reported together with the others as
+    {"lines": ["row N: ..."]}; the rows that cannot be sold come first,
+    then the price errors, then the stock errors.
+    """
+    at = at or timezone.now()
+    lines, errors = _screen(rows)
+    lines, price_errors = _price(lines, at)
+    errors.extend(price_errors)
+    if errors:
+        raise ValidationError({"lines": errors})
+    items = selectors.list_seller_stock(
+        {line["seller_store"].pk for line in lines},
+        {line["variant"].pk for line in lines},
+    )
+    lines = _assign_warehouses(lines, items)
+    return invoice_services.preview_online_invoice(
+        buyer=buyer, receiver=receiver, lines=lines, at=at
+    )

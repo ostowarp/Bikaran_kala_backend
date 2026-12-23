@@ -578,6 +578,39 @@ def _shipping_total(rows, values):
     return total
 
 
+ONLINE_PRICES_INCLUDE_TAX = True
+
+
+def preview_online_invoice(*, buyer, receiver, lines, at=None):
+    """Price an online order like issue_invoice does, save nothing.
+
+    The lines already have a price and a warehouse. No number is taken
+    and nothing is written, so one preview never waits for another.
+    Returns the unsaved lines and the totals.
+    """
+    at = at or timezone.now()
+    values = _header_values(
+        kind=rules.KIND_ONLINE,
+        store=None,
+        warehouse=None,
+        party=None,
+        buyer=buyer,
+        receiver=receiver,
+        shipping_method="",
+        payment_method="",
+        prices_include_tax=ONLINE_PRICES_INCLUDE_TAX,
+    )
+    rows = _build_lines(
+        kind=rules.KIND_ONLINE,
+        store=None,
+        lines=lines,
+        at=at,
+        prices_include_tax=ONLINE_PRICES_INCLUDE_TAX,
+    )
+    shipping = _shipping_total(rows, values)
+    return rows, _totals(rows, shipping)
+
+
 def issue_invoice(
     *,
     actor,
