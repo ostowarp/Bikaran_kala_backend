@@ -1,13 +1,16 @@
 """JSON API view of the online checkout."""
 from drf_spectacular.utils import extend_schema
+from rest_framework import status
 from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from . import services
+from . import placing, services
 from .serializers import (
+    CheckoutPlaceInputSerializer,
     CheckoutPreviewInputSerializer,
     CheckoutPreviewSerializer,
+    PlacedOrderSerializer,
 )
 
 
@@ -31,3 +34,29 @@ class OnlineCheckoutPreviewView(APIView):
         )
         result = {"lines": lines, "totals": totals}
         return Response(CheckoutPreviewSerializer(result).data)
+
+
+class OnlineCheckoutPlaceView(APIView):
+    """Pay for the cart of the signed-in buyer and save the order."""
+
+    parser_classes = [JSONParser]
+
+    @extend_schema(
+        request=CheckoutPlaceInputSerializer,
+        responses={201: PlacedOrderSerializer},
+    )
+    def post(self, request):
+        serializer = CheckoutPlaceInputSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        invoice, reference = placing.place_checkout(
+            buyer=request.user,
+            receiver=data["receiver"],
+            rows=data["lines"],
+            expected_total=data["expected_total"],
+        )
+        invoice.payment_reference = reference
+        return Response(
+            PlacedOrderSerializer(invoice).data,
+            status=status.HTTP_201_CREATED,
+        )

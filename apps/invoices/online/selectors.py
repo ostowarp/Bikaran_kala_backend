@@ -38,6 +38,25 @@ def list_seller_stock(store_ids, variant_ids):
     )
 
 
+def lock_seller_stock(store_ids, variant_ids):
+    """Lock and read the rows that list_seller_stock returns.
+
+    The order is the same for every order, so two orders at the same
+    time lock the rows in the same order. Call it inside a transaction.
+    """
+    return list(
+        StockItem.objects.select_for_update(of=("self",))
+        .select_related("warehouse")
+        .filter(
+            owner_id__in=store_ids,
+            variant_id__in=variant_ids,
+            warehouse__is_active=True,
+            quantity__gt=0,
+        )
+        .order_by("warehouse_id", "variant_id", "owner_id")
+    )
+
+
 def list_offline_offers(store_ids, variant_ids):
     """Pairs (store_id, variant_id) that a store does not sell online.
 
