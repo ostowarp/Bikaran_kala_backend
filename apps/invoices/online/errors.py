@@ -27,3 +27,19 @@ class PaymentUnavailable(APIException):
     status_code = status.HTTP_503_SERVICE_UNAVAILABLE
     default_detail = "پرداخت آنلاین در حال حاضر فعال نیست."
     default_code = "payment_unavailable"
+
+
+class RefundFailed(APIException):
+    """The gateway did not give the money back; nothing changed."""
+
+    status_code = status.HTTP_502_BAD_GATEWAY
+    default_detail = "بازگشت وجه انجام نشد و سفارش لغو نشد."
+    default_code = "refund_failed"
+
+
+class ShipmentStarted(APIException):
+    """A Tipax parcel of the order is waiting or registered."""
+
+    status_code = status.HTTP_409_CONFLICT
+    default_detail = "ارسال این سفارش شروع شده و لغو آن ممکن نیست."
+    default_code = "shipment_started"

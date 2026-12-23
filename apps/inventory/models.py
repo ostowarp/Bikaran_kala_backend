@@ -161,6 +161,7 @@ class StockMovement(models.Model):
         COUNT_OUT = "count_out", "خروج با انبارگردانی"
         PURCHASE_IN = "purchase_in", "ورود با خرید"
         SALE_OUT = "sale_out", "خروج با فروش"
+        SALE_RETURN = "sale_return", "برگشت از فروش"
 
     stock_item = models.ForeignKey(
         StockItem,
@@ -214,7 +215,7 @@ class StockMovement(models.Model):
                     Q(
                         kind__in=[
                             "opening", "transfer_in", "count_in",
-                            "purchase_in",
+                            "purchase_in", "sale_return",
                         ],
                         change__gt=0,
                     )
