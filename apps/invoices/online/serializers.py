@@ -121,3 +121,14 @@ class PlacedOrderSerializer(serializers.ModelSerializer):
             "payment_reference",
         )
         read_only_fields = fields
+
+
+class CancelledOrderSerializer(serializers.ModelSerializer):
+    """The answer of a cancel: the order and if money went back."""
+
+    refunded = serializers.BooleanField(read_only=True)
+
+    class Meta:
+        model = Invoice
+        fields = ("id", "number", "status", "total", "refunded")
+        read_only_fields = fields

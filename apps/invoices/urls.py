@@ -3,6 +3,7 @@ from django.urls import path
 from .online.views import (
     OnlineCheckoutPlaceView,
     OnlineCheckoutPreviewView,
+    OnlineOrderCancelView,
 )
 from .platform.views import PlatformPrintSettingsView, PlatformProfileView
 from .purchases.views import (
@@ -60,5 +61,10 @@ urlpatterns = [
         "online-checkout/place/",
         OnlineCheckoutPlaceView.as_view(),
         name="online-checkout-place",
+    ),
+    path(
+        "online-orders/<int:invoice_id>/cancel/",
+        OnlineOrderCancelView.as_view(),
+        name="online-order-cancel",
     ),
 ]

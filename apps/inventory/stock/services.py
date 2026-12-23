@@ -20,6 +20,7 @@ COUNT_IN = "stock.count_in"
 COUNT_OUT = "stock.count_out"
 PURCHASE_IN = "stock.purchase_in"
 SALE_OUT = "stock.sale_out"
+SALE_RETURN = "stock.sale_return"
 
 KIND_OPENING = "opening"
 KIND_ADJUSTMENT = "adjustment"
@@ -30,6 +31,7 @@ KIND_COUNT_IN = "count_in"
 KIND_COUNT_OUT = "count_out"
 KIND_PURCHASE_IN = "purchase_in"
 KIND_SALE_OUT = "sale_out"
+KIND_SALE_RETURN = "sale_return"
 
 APPROVED = "approved"
 
@@ -43,6 +45,7 @@ LOG_ACTIONS = {
     KIND_COUNT_OUT: COUNT_OUT,
     KIND_PURCHASE_IN: PURCHASE_IN,
     KIND_SALE_OUT: SALE_OUT,
+    KIND_SALE_RETURN: SALE_RETURN,
 }
 
 
@@ -117,6 +120,7 @@ def apply_movement(
                      allows_decimal=allows_decimal)
         wrong_in = delta <= 0 and kind in (
             KIND_TRANSFER_IN, KIND_COUNT_IN, KIND_PURCHASE_IN,
+            KIND_SALE_RETURN,
         )
         wrong_out = delta >= 0 and kind in (
             KIND_TRANSFER_OUT, KIND_COUNT_OUT, KIND_SALE_OUT,
@@ -129,7 +133,8 @@ def apply_movement(
             )
         text = _run("reason", rules.clean_reason, reason, min_length=min_reason)
         _run("warehouse_id", rules.validate_owner_for_warehouse, owner, warehouse)
-        if delta > 0:
+        # A returned order goes back even if the goods are off.
+        if delta > 0 and kind != KIND_SALE_RETURN:
             _check_can_receive(warehouse, variant, owner)
 
         item = _find_item(warehouse, variant, owner)

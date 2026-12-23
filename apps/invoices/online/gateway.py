@@ -21,6 +21,10 @@ class MockGateway:
         """Pretend to take amount rials; return the payment reference."""
         return f"mock-{reference}"
 
+    def refund(self, amount, reference):
+        """Pretend to give amount rials back; return a reference."""
+        return f"mock-refund-{reference}"
+
 
 def get_gateway():
     """The gateway the settings switch on; 503 when there is none."""

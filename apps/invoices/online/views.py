@@ -5,8 +5,9 @@ from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from . import placing, services
+from . import cancelling, placing, services
 from .serializers import (
+    CancelledOrderSerializer,
     CheckoutPlaceInputSerializer,
     CheckoutPreviewInputSerializer,
     CheckoutPreviewSerializer,
@@ -60,3 +61,22 @@ class OnlineCheckoutPlaceView(APIView):
             PlacedOrderSerializer(invoice).data,
             status=status.HTTP_201_CREATED,
         )
+
+
+class OnlineOrderCancelView(APIView):
+    """The signed-in buyer cancels one of his own paid orders."""
+
+    parser_classes = [JSONParser]
+
+    @extend_schema(
+        request=None,
+        responses={200: CancelledOrderSerializer},
+    )
+    def post(self, request, invoice_id):
+        # Reading the body makes a body that is not JSON a 415.
+        _ = request.data
+        invoice, refunded = cancelling.cancel_order(
+            buyer=request.user, invoice_id=invoice_id
+        )
+        invoice.refunded = refunded
+        return Response(CancelledOrderSerializer(invoice).data)
