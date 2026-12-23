@@ -10,6 +10,7 @@ from django.db import IntegrityError, transaction
 from rest_framework.exceptions import APIException, ValidationError
 
 from apps.core.audit import log_event
+from apps.invoices.models import Invoice
 from apps.invoices.rules import STATUS_VOID
 from apps.pricing.models import TipaxSettings, TipaxShipment
 
@@ -174,9 +175,24 @@ def _next_attempt(invoice, store):
     return old.count() + 1
 
 
+def _check_not_void(invoice):
+    """Lock the invoice and read its status again.
+
+    A cancel locks the same row, so the two cannot pass each other.
+    """
+    status = (
+        Invoice.objects.select_for_update()
+        .values_list("status", flat=True)
+        .get(pk=invoice.pk)
+    )
+    if status == STATUS_VOID:
+        raise ValidationError(MSG_VOID)
+
+
 def _create_pending(invoice, store, code, origin):
     try:
         with transaction.atomic():
+            _check_not_void(invoice)
             return TipaxShipment.objects.create(
                 invoice=invoice,
                 store=store,
