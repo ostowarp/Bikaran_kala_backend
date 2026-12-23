@@ -1,5 +1,6 @@
 from django.urls import path
 
+from .online.views import OnlineCheckoutPreviewView
 from .platform.views import PlatformPrintSettingsView, PlatformProfileView
 from .purchases.views import (
     PurchaseInvoiceDetailView,
@@ -46,5 +47,10 @@ urlpatterns = [
         "stores/<int:pk>/sale-invoices/<int:invoice_id>/",
         SaleInvoiceDetailView.as_view(),
         name="store-sale-invoice-detail",
+    ),
+    path(
+        "online-checkout/preview/",
+        OnlineCheckoutPreviewView.as_view(),
+        name="online-checkout-preview",
     ),
 ]

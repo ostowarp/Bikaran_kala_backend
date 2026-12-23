@@ -66,7 +66,7 @@ def _row_price(offer, at, unit, cache):
     return result
 
 
-def price_lines(store, lines, *, at=None):
+def price_lines(store, lines, *, at=None, numbers=None):
     """Give every line the sale price of the store, in whole rials.
 
     A line is a dict with variant, quantity and discount_amount. The
@@ -78,6 +78,9 @@ def price_lines(store, lines, *, at=None):
     A line that has no variant (or is not a dict) is returned as it is,
     because issue_invoice judges the shape of the lines. So a price
     error is reported before a quantity error.
+
+    numbers gives the row number of each line for the error texts,
+    when the lines are a part of a longer list.
     """
     if not isinstance(lines, (list, tuple)):
         return lines
@@ -88,7 +91,8 @@ def price_lines(store, lines, *, at=None):
     offers = selectors.sale_offers(store, ids)
     unit = selectors.store_rounding_unit(store)
     cache, priced, errors = {}, [], []
-    for number, raw in enumerate(lines, start=1):
+    for index, raw in enumerate(lines):
+        number = index + 1 if numbers is None else numbers[index]
         variant_id = _variant_id(raw)
         if variant_id is None:
             priced.append(raw)
