@@ -221,6 +221,13 @@ TIPAX_FAILURE_CALLBACK_URL = config(
     default="",
 )
 
+# --- Online payment ---
+# Empty = online payment is off. "mock" takes no real money: tests only.
+ONLINE_PAYMENT_GATEWAY = config(
+    "ONLINE_PAYMENT_GATEWAY",
+    default="",
+)
+
 AUTH_USER_MODEL = "accounts.User"  # برچسب اپ است، نه apps.accounts.User
 
 AUTHENTICATION_BACKENDS = [

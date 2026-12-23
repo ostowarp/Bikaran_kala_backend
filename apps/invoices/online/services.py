@@ -137,6 +137,24 @@ def _assign_warehouses(lines, items):
     return result
 
 
+def prepare_lines(rows, at, read_stock):
+    """Check, price and place the rows; return lines for an invoice.
+
+    read_stock is the selector that reads the stock: the preview only
+    reads it, the real order locks it. Nothing else differs.
+    """
+    lines, errors = _screen(rows)
+    lines, price_errors = _price(lines, at)
+    errors.extend(price_errors)
+    if errors:
+        raise ValidationError({"lines": errors})
+    items = read_stock(
+        {line["seller_store"].pk for line in lines},
+        {line["variant"].pk for line in lines},
+    )
+    return _assign_warehouses(lines, items)
+
+
 def preview_checkout(*, buyer, receiver, rows, at=None):
     """Price an online order and return (lines, totals); save nothing.
 
@@ -146,16 +164,7 @@ def preview_checkout(*, buyer, receiver, rows, at=None):
     then the price errors, then the stock errors.
     """
     at = at or timezone.now()
-    lines, errors = _screen(rows)
-    lines, price_errors = _price(lines, at)
-    errors.extend(price_errors)
-    if errors:
-        raise ValidationError({"lines": errors})
-    items = selectors.list_seller_stock(
-        {line["seller_store"].pk for line in lines},
-        {line["variant"].pk for line in lines},
-    )
-    lines = _assign_warehouses(lines, items)
+    lines = prepare_lines(rows, at, selectors.list_seller_stock)
     return invoice_services.preview_online_invoice(
         buyer=buyer, receiver=receiver, lines=lines, at=at
     )

@@ -3,7 +3,7 @@ from rest_framework import serializers
 
 from apps.catalog.products.input_serializers import StrictSerializer
 from apps.invoices import rules
-from apps.invoices.models import InvoiceLine
+from apps.invoices.models import Invoice, InvoiceLine
 from apps.invoices.purchases.serializers import (
     MAX_ID,
     MAX_LINES_MESSAGE,
@@ -85,3 +85,39 @@ class CheckoutTotalsSerializer(serializers.Serializer):
 class CheckoutPreviewSerializer(serializers.Serializer):
     lines = CheckoutLineSerializer(many=True)
     totals = CheckoutTotalsSerializer()
+
+
+class CheckoutPlaceInputSerializer(CheckoutPreviewInputSerializer):
+    """The preview body plus the total the buyer agreed to, in rials."""
+
+    expected_total = serializers.IntegerField(min_value=0, max_value=MAX_ID)
+
+
+class PlacedOrderSerializer(serializers.ModelSerializer):
+    """A saved online order; the reference comes from the gateway."""
+
+    lines = CheckoutLineSerializer(many=True, read_only=True)
+    payment_reference = serializers.CharField(read_only=True)
+
+    class Meta:
+        model = Invoice
+        fields = (
+            "id",
+            "number",
+            "status",
+            "issued_at",
+            "counterparty_name",
+            "counterparty_phone",
+            "delivery_province",
+            "delivery_city",
+            "delivery_address",
+            "delivery_postal_code",
+            "subtotal",
+            "discount_total",
+            "tax_total",
+            "shipping_total",
+            "total",
+            "lines",
+            "payment_reference",
+        )
+        read_only_fields = fields
