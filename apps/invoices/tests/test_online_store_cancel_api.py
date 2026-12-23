@@ -168,16 +168,6 @@ class SuccessTests(StoreApiBase):
 
 
 class FailureTests(StoreApiBase):
-    def test_two_sellers_are_409_for_both(self):
-        invoice, second, other = self.placed_two()
-        rival, _member = add_member(other, [VOID])
-        for user, store in ((self.manager, self.store), (rival, other)):
-            with self.subTest(store=store.pk):
-                response = self.go(invoice.pk, user=user, store=store)
-                self.assertEqual(response.status_code, 409)
-                self.assertEqual(self.code(response), "multi_seller_order")
-        self.assert_two_untouched(invoice, second, other)
-
     def test_waiting_parcel_is_409(self):
         invoice = self.placed()
         self.shipment(invoice, Status.PENDING)

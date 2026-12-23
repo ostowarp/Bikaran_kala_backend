@@ -10,7 +10,14 @@ from apps.invoices.tests.api_base import client_for
 from apps.invoices.tests.test_online_cancel import CancelBase, Status
 from apps.invoices.tests.test_online_preview_api import ApiBase
 
-CANCEL_KEYS = {"id", "number", "status", "total", "refunded"}
+CANCEL_KEYS = {
+    "id",
+    "number",
+    "status",
+    "total",
+    "refunded",
+    "refunded_total",
+}
 
 
 class CancelApiBase(ApiBase, CancelBase):

@@ -137,6 +137,8 @@ class Invoice(models.Model):
     # Shipping fee in rial: only an online invoice has it.
     shipping_total = models.BigIntegerField(default=0)
     total = models.BigIntegerField(default=0)
+    # Rial already given back for lines cancelled one by one.
+    refunded_total = models.BigIntegerField(default=0)
     note = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -276,6 +278,12 @@ class Invoice(models.Model):
                 ),
                 name="invoice_purchase_requires_warehouse",
             ),
+            models.CheckConstraint(
+                condition=Q(
+                    refunded_total__gte=0, refunded_total__lte=F("total")
+                ),
+                name="invoice_refunded_within_total",
+            ),
         ]
 
     def delete(self, *args, **kwargs):
@@ -411,6 +419,57 @@ class InvoiceLine(models.Model):
 
     def __str__(self):
         return f"{self.invoice_id}/{self.position}"
+
+
+class InvoiceLineCancel(models.Model):
+    """The cancel of one line of an online order. Append-only.
+
+    It says which store took the line back, who did it and how many
+    rial went back to the buyer. A line has at most one cancel.
+    """
+
+    line = models.OneToOneField(
+        InvoiceLine,
+        on_delete=models.PROTECT,
+        related_name="cancel",
+    )
+    invoice = models.ForeignKey(
+        Invoice,
+        on_delete=models.PROTECT,
+        related_name="line_cancels",
+    )
+    store = models.ForeignKey(
+        "stores.Store",
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    amount = models.BigIntegerField()
+    cancelled_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(amount__gte=0),
+                name="invoice_line_cancel_amount_non_negative",
+            ),
+        ]
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise RuntimeError("InvoiceLineCancel cannot be updated.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise RuntimeError("InvoiceLineCancel cannot be deleted.")
+
+    def __str__(self):
+        return f"{self.invoice_id}/{self.line_id}"
 
 
 class InvoiceCounter(models.Model):

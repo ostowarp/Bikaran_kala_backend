@@ -88,6 +88,7 @@ class CancelSuccessTests(CancelBase):
                 "number": invoice.number,
                 "total": 240000,
                 "gateway": "mock",
+                "amount": 240000,
                 "refund_reference": f"mock-refund-invoice-{invoice.pk}",
                 "by": "buyer",
             },

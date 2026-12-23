@@ -68,8 +68,9 @@ def _origin_warehouse(lines):
 
 
 def _lines_and_warehouse(invoice, store, related):
-    """The lines of this store and their one warehouse."""
-    lines = list(seller_lines(invoice, store).select_related(*related))
+    """The active lines of this store and their one warehouse."""
+    active = seller_lines(invoice, store).filter(cancel__isnull=True)
+    lines = list(active.select_related(*related))
     if not lines:
         raise NotFound(INVOICE_NOT_FOUND)
     warehouse = _origin_warehouse(lines)

@@ -130,5 +130,12 @@ class CancelledOrderSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Invoice
-        fields = ("id", "number", "status", "total", "refunded")
+        fields = (
+            "id",
+            "number",
+            "status",
+            "total",
+            "refunded",
+            "refunded_total",
+        )
         read_only_fields = fields
