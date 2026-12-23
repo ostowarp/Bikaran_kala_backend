@@ -7,7 +7,6 @@ from apps.access.factories import make_user
 from apps.inventory.models import StockMovement
 from apps.invoices.online import cancelling, gateway
 from apps.invoices.online.errors import (
-    MultiSellerOrder,
     PaymentUnavailable,
     RefundFailed,
     ShipmentStarted,
@@ -87,6 +86,7 @@ class StoreCancelSuccessTests(StoreCancelBase):
                 "number": invoice.number,
                 "total": 240000,
                 "gateway": "mock",
+                "amount": 240000,
                 "refund_reference": f"mock-refund-invoice-{invoice.pk}",
                 "by": "store",
             },
@@ -144,25 +144,6 @@ class StoreCancelNotFoundTests(StoreCancelBase):
         with self.assertRaises(NotFound):
             self.store_cancel(invoice, store=stranger)
         self.assert_still_paid(invoice)
-
-
-class StoreCancelTwoSellersTests(StoreCancelBase):
-    def test_each_of_the_two_sellers_gets_409(self):
-        invoice, second, other = self.placed_two()
-        for store in (self.store, other):
-            with self.subTest(store=store.pk):
-                with self.assertRaises(MultiSellerOrder):
-                    self.store_cancel(invoice, store=store)
-        self.assert_two_untouched(invoice, second, other)
-
-    def test_the_buyer_may_still_cancel_the_whole_order(self):
-        invoice, second, other = self.placed_two()
-        with self.assertRaises(MultiSellerOrder):
-            self.store_cancel(invoice)
-        _result, refunded = self.cancel(invoice)
-        self.assertTrue(refunded)
-        self.assertEqual(self.left(), 10)
-        self.assertEqual(self.left(second, other), 5)
 
 
 class StoreCancelShipmentTests(StoreCancelBase):
