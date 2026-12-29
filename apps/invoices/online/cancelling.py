@@ -136,22 +136,28 @@ def cancel_order(*, buyer, invoice_id):
         return _cancel_locked(invoice, actor=buyer, by="buyer")
 
 
-def _require_no_parcel(invoice):
-    """A waiting or registered Tipax parcel stops every cancel (409)."""
-    if TipaxShipment.objects.filter(
+def _require_no_parcel(invoice, store=None):
+    """A waiting or registered Tipax parcel stops the cancel (409).
+
+    With a store, only the parcel of that store counts.
+    """
+    parcels = TipaxShipment.objects.filter(
         invoice=invoice, status__in=BLOCKING
-    ).exists():
+    )
+    if store is not None:
+        parcels = parcels.filter(store=store)
+    if parcels.exists():
         raise ShipmentStarted()
 
 
 def _cancel_part(invoice, *, actor, store):
-    """Cancel the lines of one store; only their price goes back."""
-    _require_no_parcel(invoice)
+    """Cancel the lines of one store; their price and shipping go back."""
+    _require_no_parcel(invoice, store=store)
     gateway = get_gateway()
     lines = _active_lines(invoice).filter(seller_store=store)
     rows = list(lines.order_by("position"))
     _return_stock(actor, invoice, lines)
-    amount = sum(line.line_total for line in rows)
+    amount = sum(line.line_total + line.shipping_share for line in rows)
     reference = gateway.refund(
         amount, f"invoice-{invoice.pk}-store-{store.pk}"
     )
@@ -161,7 +167,7 @@ def _cancel_part(invoice, *, actor, store):
             invoice=invoice,
             store=store,
             actor=actor,
-            amount=line.line_total,
+            amount=line.line_total + line.shipping_share,
         )
     invoice.refunded_total += amount
     invoice.save(update_fields=["refunded_total"])

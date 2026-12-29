@@ -362,6 +362,8 @@ class InvoiceLine(models.Model):
     )
     tax_amount = models.BigIntegerField(default=0)
     line_total = models.BigIntegerField()
+    # The fee of the seller package, only on his first online line.
+    shipping_share = models.BigIntegerField(default=0)
 
     objects = InvoiceLineQuerySet.as_manager()
 
@@ -390,6 +392,10 @@ class InvoiceLine(models.Model):
                     line_total__gte=0,
                 ),
                 name="invoice_line_amounts_non_negative",
+            ),
+            models.CheckConstraint(
+                condition=Q(shipping_share__gte=0),
+                name="invoice_line_shipping_share_non_negative",
             ),
             models.CheckConstraint(
                 condition=Q(tax_percent__gte=0, tax_percent__lte=100),

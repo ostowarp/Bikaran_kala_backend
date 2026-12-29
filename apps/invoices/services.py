@@ -561,19 +561,25 @@ def _totals(rows, shipping=0):
 
 
 def _shipping_total(rows, values):
-    """Shipping fee in rial: one package per seller store."""
+    """Shipping fee in rial: one package per seller store.
+
+    The fee of a seller is kept on his first line.
+    """
     packages = {}
     for row in rows:
-        key = row.seller_store_id
-        packages[key] = packages.get(key, 0) + row.line_total
+        package = packages.setdefault(
+            row.seller_store_id, {"value": 0, "first": row}
+        )
+        package["value"] += row.line_total
     total = 0
-    for value in packages.values():
+    for package in packages.values():
         quote = get_shipping_quote(
             origin_warehouse=None,
             destination_province=values["delivery_province"],
             destination_city=values["delivery_city"],
-            shipment_value_rial=value,
+            shipment_value_rial=package["value"],
         )
+        package["first"].shipping_share = quote.amount_rial
         total += quote.amount_rial
     return total
 
