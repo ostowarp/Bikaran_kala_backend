@@ -6,6 +6,7 @@ from apps.pricing.models import StorePricingSettings, TaxClass
 
 MAX_REPRICE_INTERVAL_DAYS = 365
 MAX_ROUNDING_UNIT = 1_000_000
+MAX_FREE_SHIPPING_THRESHOLD = 10**13
 
 
 def _clean_bool(value, label):
@@ -24,6 +25,12 @@ def _clean_int(value, label, minimum, maximum):
             f"{label} باید عدد صحیحی بین {minimum} تا {maximum} باشد."
         )
     return value
+
+
+def _clean_optional_int(value, label, minimum, maximum):
+    if value is None:
+        return None
+    return _clean_int(value, label, minimum, maximum)
 
 
 def _clean_default_tax_class(value, store):
@@ -48,6 +55,9 @@ SIMPLE_CLEANERS = {
     ),
     "rounding_unit": lambda v: _clean_int(v, "واحد گرد کردن", 1, MAX_ROUNDING_UNIT),
     "prices_include_tax": lambda v: _clean_bool(v, "شامل مالیات بودن قیمت‌ها"),
+    "free_shipping_threshold_rial": lambda v: _clean_optional_int(
+        v, "آستانهٔ ارسال رایگان", 1, MAX_FREE_SHIPPING_THRESHOLD
+    ),
 }
 EDITABLE_FIELDS = {*SIMPLE_CLEANERS, "default_tax_class"}
 

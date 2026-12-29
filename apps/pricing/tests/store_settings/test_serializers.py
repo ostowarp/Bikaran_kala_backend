@@ -24,6 +24,7 @@ class PricingSettingsSerializerTests(TestCase):
                 "rounding_unit": 1000,
                 "prices_include_tax": False,
                 "default_tax_class": None,
+                "free_shipping_threshold_rial": None,
             },
         )
 

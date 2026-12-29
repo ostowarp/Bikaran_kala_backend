@@ -571,13 +571,19 @@ def _shipping_total(rows, values):
             row.seller_store_id, {"value": 0, "first": row}
         )
         package["value"] += row.line_total
+    thresholds = dict(
+        StorePricingSettings.objects.filter(
+            store_id__in=list(packages)
+        ).values_list("store_id", "free_shipping_threshold_rial")
+    )
     total = 0
-    for package in packages.values():
+    for store_id, package in packages.items():
         quote = get_shipping_quote(
             origin_warehouse=None,
             destination_province=values["delivery_province"],
             destination_city=values["delivery_city"],
             shipment_value_rial=package["value"],
+            store_threshold_rial=thresholds.get(store_id),
         )
         package["first"].shipping_share = quote.amount_rial
         total += quote.amount_rial

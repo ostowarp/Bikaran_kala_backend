@@ -14,6 +14,7 @@ class PricingSettingsSerializer(serializers.ModelSerializer):
             "rounding_unit",
             "prices_include_tax",
             "default_tax_class",
+            "free_shipping_threshold_rial",
         ]
         read_only_fields = fields
 
@@ -24,6 +25,9 @@ class PricingSettingsUpdateSerializer(serializers.Serializer):
     rounding_unit = serializers.IntegerField(required=False)
     prices_include_tax = serializers.BooleanField(required=False)
     default_tax_class = serializers.IntegerField(required=False, allow_null=True)
+    free_shipping_threshold_rial = serializers.IntegerField(
+        required=False, allow_null=True
+    )
 
     def to_internal_value(self, data):
         if isinstance(data, Mapping):

@@ -26,9 +26,11 @@ def get_shipping_quote(
     destination_province,
     destination_city,
     shipment_value_rial,
+    store_threshold_rial=None,
 ):
     """Shipping cost in rial for one package leaving one warehouse.
 
+    A seller threshold, if given, replaces the platform threshold.
     A value equal to or above the free threshold ships for free. Any
     other value gets the default amount of the platform. If the
     default is not set, an error is raised: shipping is never
@@ -43,6 +45,8 @@ def get_shipping_quote(
         raise PricingValidationError(VALUE_MESSAGE)
     values = get_shipping_settings()
     threshold = values["free_threshold_rial"]
+    if store_threshold_rial is not None:
+        threshold = store_threshold_rial
     if threshold is not None and shipment_value_rial >= threshold:
         return ShippingQuote(0, SOURCE_FREE)
     default = values["default_amount_rial"]
