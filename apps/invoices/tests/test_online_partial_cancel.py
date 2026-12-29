@@ -25,6 +25,13 @@ class PartHelpers:
     def line_of(self, invoice, store):
         return invoice.lines.get(seller_store=store)
 
+    def paid_of(self, invoice, store):
+        """What the buyer paid for a store: its goods and its fee."""
+        return sum(
+            line.line_total + line.shipping_share
+            for line in invoice.lines.filter(seller_store=store)
+        )
+
     def part_logs(self):
         return AuditLog.objects.filter(action=cancelling.PART_CANCELLED)
 
@@ -54,7 +61,7 @@ class PartSuccessTests(PartBase):
         invoice, _second, _other = self.placed_two()
         result, refunded = self.store_cancel(invoice)
         self.assertTrue(refunded)
-        paid = self.line_of(invoice, self.store).line_total
+        paid = self.paid_of(invoice, self.store)
         invoice.refresh_from_db()
         self.assertEqual(invoice.status, "issued")
         self.assertEqual(invoice.total, 280000)
@@ -75,7 +82,7 @@ class PartSuccessTests(PartBase):
 
     def test_the_gateway_gets_the_price_of_the_lines(self):
         invoice, _second, _other = self.placed_two()
-        paid = self.line_of(invoice, self.store).line_total
+        paid = self.paid_of(invoice, self.store)
         with self.refund_mock() as refund:
             self.store_cancel(invoice)
         refund.assert_called_once()
@@ -93,7 +100,7 @@ class PartSuccessTests(PartBase):
         self.assertEqual(record.invoice, invoice)
         self.assertEqual(record.store, self.store)
         self.assertEqual(record.actor, self.actor)
-        self.assertEqual(record.amount, line.line_total)
+        self.assertEqual(record.amount, self.paid_of(invoice, self.store))
 
     def test_log_is_a_part_cancel_of_the_store(self):
         invoice, _second, _other = self.placed_two()
@@ -109,7 +116,7 @@ class PartSuccessTests(PartBase):
             log.metadata,
             {
                 "number": invoice.number,
-                "amount": line.line_total,
+                "amount": self.paid_of(invoice, self.store),
                 "gateway": "mock",
                 "refund_reference": ref,
                 "lines": [line.position],
@@ -125,7 +132,7 @@ class PartSuccessTests(PartBase):
         self.assertEqual(self.left(second, other), 5)
         invoice.refresh_from_db()
         self.assertEqual(invoice.status, "issued")
-        paid = self.line_of(invoice, other).line_total
+        paid = self.paid_of(invoice, other)
         self.assertEqual(invoice.refunded_total, paid)
 
 
@@ -145,7 +152,7 @@ class PartManyLinesTests(PartBase):
                 "position"
             )
         )
-        paid = sum(line.line_total for line in mine)
+        paid = self.paid_of(invoice, self.store)
         with self.refund_mock() as refund:
             self.store_cancel(invoice)
         refund.assert_called_once()
@@ -166,7 +173,7 @@ class PartManyLinesTests(PartBase):
 class PartLastSellerTests(PartBase):
     def test_the_last_seller_voids_and_gets_the_rest(self):
         invoice, second, other = self.placed_two()
-        first = self.line_of(invoice, self.store).line_total
+        first = self.paid_of(invoice, self.store)
         self.store_cancel(invoice)
         with self.refund_mock() as refund:
             _result, refunded = self.store_cancel(invoice, store=other)
@@ -188,7 +195,7 @@ class PartLastSellerTests(PartBase):
 
     def test_buyer_cancel_returns_only_what_is_left(self):
         invoice, second, other = self.placed_two()
-        first = self.line_of(invoice, self.store).line_total
+        first = self.paid_of(invoice, self.store)
         self.store_cancel(invoice)
         with self.refund_mock() as refund:
             _result, refunded = self.cancel(invoice)
@@ -206,7 +213,7 @@ class PartLastSellerTests(PartBase):
 
     def test_platform_cancel_returns_only_what_is_left(self):
         invoice, second, other = self.placed_two()
-        first = self.line_of(invoice, other).line_total
+        first = self.paid_of(invoice, other)
         self.store_cancel(invoice, store=other)
         with self.refund_mock() as refund:
             _result, refunded = cancelling.cancel_platform_order(
@@ -228,7 +235,7 @@ class PartAgainTests(PartBase):
     def test_same_store_again_changes_nothing(self):
         invoice, second, other = self.placed_two()
         self.store_cancel(invoice)
-        paid = self.line_of(invoice, self.store).line_total
+        paid = self.paid_of(invoice, self.store)
         with self.settings(ONLINE_PAYMENT_GATEWAY=""):
             again, refunded = self.store_cancel(invoice)
         self.assertFalse(refunded)
@@ -252,8 +259,8 @@ class PartThreeSellersTests(PartBase):
             self.item_row(third, another, 2),
         ]
         invoice, _ref = self.place(rows, total=420000)
-        paid = self.line_of(invoice, self.store).line_total
-        paid += self.line_of(invoice, other).line_total
+        paid = self.paid_of(invoice, self.store)
+        paid += self.paid_of(invoice, other)
         self.store_cancel(invoice)
         self.store_cancel(invoice, store=other)
         invoice.refresh_from_db()
@@ -317,7 +324,7 @@ class PartApiTests(PartApiBase):
         response = self.go(invoice.pk)
         self.assertEqual(response.status_code, 200)
         data = response.json()
-        paid = self.line_of(invoice, self.store).line_total
+        paid = self.paid_of(invoice, self.store)
         self.assertEqual(data["status"], "issued")
         self.assertEqual(data["total"], 280000)
         self.assertIs(data["refunded"], True)
