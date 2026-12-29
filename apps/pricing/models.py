@@ -171,6 +171,9 @@ class StorePricingSettings(models.Model):
     )
     rounding_unit = models.PositiveIntegerField("واحد گرد کردن (ریال)", default=1000)
     prices_include_tax = models.BooleanField("قیمت‌ها شامل مالیات است", default=False)
+    free_shipping_threshold_rial = models.BigIntegerField(
+        "آستانهٔ ارسال رایگان (ریال)", null=True, blank=True
+    )
     default_tax_class = models.ForeignKey(
         TaxClass,
         verbose_name="طبقهٔ مالیاتی پیش‌فرض",
@@ -193,6 +196,13 @@ class StorePricingSettings(models.Model):
             models.CheckConstraint(
                 condition=models.Q(rounding_unit__gte=1),
                 name="pricing_rounding_unit_min_1",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(free_shipping_threshold_rial__isnull=True)
+                    | models.Q(free_shipping_threshold_rial__gte=1)
+                ),
+                name="pricing_store_free_threshold_min_1",
             ),
         ]
 
