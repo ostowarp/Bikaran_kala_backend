@@ -614,3 +614,47 @@ class PurchaseReceipt(models.Model):
 
     def __str__(self):
         return f"receipt of invoice {self.invoice_id}"
+
+
+class OnlineOrderKey(models.Model):
+    """The Idempotency-Key of one placed online order. Append-only.
+
+    One buyer and one key give one order, so a repeated request gets
+    the first order back. request_hash is the sha256 of the request
+    and tells a repeat from another order with the same key.
+    """
+
+    buyer = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    key = models.CharField(max_length=64)
+    request_hash = models.CharField(max_length=64)
+    invoice = models.OneToOneField(
+        Invoice,
+        on_delete=models.PROTECT,
+        related_name="order_key",
+    )
+    payment_reference = models.CharField(max_length=120)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["buyer", "key"],
+                name="online_order_key_unique_per_buyer",
+            ),
+        ]
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise RuntimeError("OnlineOrderKey cannot be updated.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise RuntimeError("OnlineOrderKey cannot be deleted.")
+
+    def __str__(self):
+        return f"{self.buyer_id}/{self.key}"
