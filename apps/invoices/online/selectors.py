@@ -3,7 +3,10 @@
 There is no permission check here. The buyer only has to be logged in,
 and the service calls these functions.
 """
+from django.db.models import OuterRef
+
 from apps.catalog.models import ProductVariant, StoreProduct
+from apps.discounts.price_queries import best_percent
 from apps.inventory.models import StockItem
 from apps.stores.models import Store
 
@@ -71,3 +74,21 @@ def list_offline_offers(store_ids, variant_ids):
             online_enabled=False,
         ).values_list("store_id", "variant_id")
     )
+
+
+def list_marketplace_percents(store_ids, variant_ids, at):
+    """Percent of the best marketplace discount of each offer.
+
+    Returns {(store_id, variant_id): percent}. Only the offers that
+    have a discount at this moment are returned. Nothing is locked.
+    """
+    percent = best_percent(OuterRef("store_id"), OuterRef("pk"), at)
+    rows = (
+        StoreProduct.objects.filter(
+            store_id__in=store_ids, variant_id__in=variant_ids
+        )
+        .annotate(percent=percent)
+        .filter(percent__isnull=False)
+        .values_list("store_id", "variant_id", "percent")
+    )
+    return {(store, variant): value for store, variant, value in rows}
