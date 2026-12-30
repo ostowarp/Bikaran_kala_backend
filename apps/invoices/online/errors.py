@@ -43,3 +43,22 @@ class ShipmentStarted(APIException):
     status_code = status.HTTP_409_CONFLICT
     default_detail = "ارسال این سفارش شروع شده و لغو آن ممکن نیست."
     default_code = "shipment_started"
+
+
+class InvalidIdempotencyKey(APIException):
+    """The Idempotency-Key header is not a valid key."""
+
+    status_code = status.HTTP_400_BAD_REQUEST
+    default_detail = (
+        "Idempotency-Key باید ۸ تا ۶۴ نویسه از حروف انگلیسی، "
+        "عدد، خط تیره و زیرخط باشد."
+    )
+    default_code = "invalid_idempotency_key"
+
+
+class IdempotencyKeyReused(APIException):
+    """The key was used before for another order."""
+
+    status_code = 422
+    default_detail = "این کلید قبلاً برای سفارش دیگری استفاده شده است."
+    default_code = "idempotency_key_reused"

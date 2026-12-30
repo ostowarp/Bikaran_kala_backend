@@ -1,5 +1,6 @@
 """JSON API view of the online checkout."""
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
 from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
@@ -10,7 +11,7 @@ from apps.access.permissions import (
     require_platform_permission,
 )
 
-from . import cancelling, placing, services
+from . import cancelling, idempotency, placing, services
 from .serializers import (
     CancelledOrderSerializer,
     CheckoutPlaceInputSerializer,
@@ -52,23 +53,40 @@ class OnlineCheckoutPlaceView(APIView):
 
     @extend_schema(
         request=CheckoutPlaceInputSerializer,
-        responses={201: PlacedOrderSerializer},
+        parameters=[
+            OpenApiParameter(
+                "Idempotency-Key",
+                OpenApiTypes.STR,
+                OpenApiParameter.HEADER,
+                required=False,
+            ),
+        ],
+        responses={201: PlacedOrderSerializer, 200: PlacedOrderSerializer},
     )
     def post(self, request):
+        key = idempotency.clean_key(request.headers.get("Idempotency-Key"))
         serializer = CheckoutPlaceInputSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
-        invoice, reference = placing.place_checkout(
-            buyer=request.user,
-            receiver=data["receiver"],
-            rows=data["lines"],
-            expected_total=data["expected_total"],
-        )
+        args = {
+            "buyer": request.user,
+            "receiver": data["receiver"],
+            "rows": data["lines"],
+            "expected_total": data["expected_total"],
+        }
+        if key is None:
+            invoice, reference = placing.place_checkout(**args)
+            replayed = False
+        else:
+            invoice, reference, replayed = idempotency.place_once(
+                key=key, **args
+            )
         invoice.payment_reference = reference
-        return Response(
-            PlacedOrderSerializer(invoice).data,
-            status=status.HTTP_201_CREATED,
-        )
+        code = status.HTTP_200_OK if replayed else status.HTTP_201_CREATED
+        response = Response(PlacedOrderSerializer(invoice).data, status=code)
+        if replayed:
+            response["Idempotent-Replay"] = "true"
+        return response
 
 
 class OnlineOrderCancelView(APIView):
