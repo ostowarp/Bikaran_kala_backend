@@ -127,6 +127,8 @@ PLATFORM_MODULES = (
             ("campaign.manage", "مدیریت کمپین‌ها"),
             ("coupon.view", "مشاهده کدهای تخفیف"),
             ("coupon.manage", "مدیریت کدهای تخفیف"),
+            ("discount.view", "مشاهدهٔ تخفیف‌های پلتفرم"),
+            ("discount.manage", "مدیریت تخفیف‌های پلتفرم", S),
         ),
     ),
     build_module(
