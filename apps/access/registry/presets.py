@@ -281,6 +281,7 @@ PLATFORM_PRESETS = (
         "مدیر محتوا و کاتالوگ",
         "مدیریت دسته‌بندی، برند، محصولات و بازاریابی.",
         ["platform.catalog.*", "platform.marketing.*"],
+        ["platform.marketing.discount.manage"],
     ),
 )
 

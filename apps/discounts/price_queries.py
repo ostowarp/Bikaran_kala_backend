@@ -1,4 +1,5 @@
 from django.db.models import (
+    Case,
     DateTimeField,
     DecimalField,
     ExpressionWrapper,
@@ -7,10 +8,13 @@ from django.db.models import (
     Q,
     Subquery,
     Value,
+    When,
 )
-from django.db.models.functions import Floor
+from django.db.models.functions import Floor, Greatest
+from django.db.models.lookups import GreaterThan, IsNull
 
-from apps.discounts.models import Discount
+from apps.catalog.models import Category
+from apps.discounts.models import Discount, PlatformDiscount
 from apps.discounts.store_discounts.selectors import current_filter
 
 MARKETPLACE_CHANNELS = (Discount.Channel.MARKETPLACE, Discount.Channel.ALL)
@@ -37,16 +41,84 @@ def _best_discounts(store_id, store_product_id, now=None):
     )
 
 
-def best_percent(store_id, store_product_id, now=None):
-    """درصد بهترین تخفیف (یا None) به‌صورت Subquery."""
+_VARIANT_LINK = "variants__store_products"
+_PRODUCT_LINK = "products__" + _VARIANT_LINK
+
+
+def _platform_discounts(store_product_id, now=None):
+    """تخفیف‌های الان‌فعال پلتفرم برای یک پیشنهاد؛ بهترین اول.
+
+    شامل: همهٔ کالاها، همین کالای کاتالوگ، و دستهٔ کالا یا هر
+    والد آن (تا حداکثر عمق دسته‌بندی).
+    """
+    kinds = PlatformDiscount.Target
+    match = Q(target_type=kinds.ALL) | Q(
+        target_type=kinds.PRODUCT,
+        **{"catalog_product__" + _VARIANT_LINK: store_product_id},
+    )
+    for depth in range(Category.MAX_DEPTH):
+        path = "category__" + "children__" * depth + _PRODUCT_LINK
+        match |= Q(target_type=kinds.CATEGORY, **{path: store_product_id})
+    return (
+        PlatformDiscount.objects.filter(current_filter(now))
+        .filter(match)
+        .order_by("-percent", F("ends_at").desc(nulls_first=True), "id")
+    )
+
+
+def _first(queryset, field, output_field):
+    return Subquery(queryset.values(field)[:1], output_field=output_field)
+
+
+def _seller_percent(store_id, store_product_id, now=None):
     queryset = _best_discounts(store_id, store_product_id, now)
-    return Subquery(queryset.values("percent")[:1], output_field=IntegerField())
+    return _first(queryset, "percent", IntegerField())
+
+
+def _seller_ends_at(store_id, store_product_id, now=None):
+    queryset = _best_discounts(store_id, store_product_id, now)
+    return _first(queryset, "ends_at", DateTimeField())
+
+
+def _platform_percent(store_product_id, now=None):
+    queryset = _platform_discounts(store_product_id, now)
+    return _first(queryset, "percent", IntegerField())
+
+
+def _platform_ends_at(store_product_id, now=None):
+    queryset = _platform_discounts(store_product_id, now)
+    return _first(queryset, "ends_at", DateTimeField())
+
+
+def best_percent(store_id, store_product_id, now=None):
+    """بیشترین درصد بین تخفیف فروشنده و پلتفرم (یا None)؛ جمع نمی‌شوند."""
+    return Greatest(
+        _seller_percent(store_id, store_product_id, now),
+        _platform_percent(store_product_id, now),
+        output_field=IntegerField(),
+    )
 
 
 def best_ends_at(store_id, store_product_id, now=None):
-    """زمان پایان بهترین تخفیف (یا None) به‌صورت Subquery."""
-    queryset = _best_discounts(store_id, store_product_id, now)
-    return Subquery(queryset.values("ends_at")[:1], output_field=DateTimeField())
+    """زمان پایان همان تخفیفی که درصدش برنده است (در تساوی: فروشنده)."""
+    seller = _seller_percent(store_id, store_product_id, now)
+    platform = _platform_percent(store_product_id, now)
+    return Case(
+        When(
+            IsNull(seller, True),
+            then=_platform_ends_at(store_product_id, now),
+        ),
+        When(
+            IsNull(platform, True),
+            then=_seller_ends_at(store_id, store_product_id, now),
+        ),
+        When(
+            GreaterThan(platform, seller),
+            then=_platform_ends_at(store_product_id, now),
+        ),
+        default=_seller_ends_at(store_id, store_product_id, now),
+        output_field=DateTimeField(),
+    )
 
 
 def discount_amount(price, percent):

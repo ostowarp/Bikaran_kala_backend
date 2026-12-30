@@ -47,6 +47,9 @@ EXTRA_REQUIRES = {
     ),
     "platform.settings.gateway.manage": ("platform.settings.setting.view",),
     "platform.settings.shipping.manage": ("platform.settings.setting.view",),
+    "platform.marketing.discount.manage": (
+        "platform.marketing.discount.view",
+    ),
 }
 
 
