@@ -8,6 +8,7 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from apps.catalog.models import CatalogProduct
+from apps.invoices import rules
 from apps.invoices import services as invoice_services
 from apps.invoices.sales import services as sale_services
 from apps.sellers.models import SellerStatus
@@ -99,6 +100,31 @@ def _price(lines, at):
     return priced, errors
 
 
+def _discount(lines, at):
+    """Give every line the automatic marketplace discount.
+
+    The unit discount is floor(unit_price * percent / 100), the same
+    as the price in the catalog; the line discount is quantity times it.
+    A line with a bad quantity is left as it is.
+    """
+    percents = selectors.list_marketplace_percents(
+        {line["seller_store"].pk for line in lines},
+        {line["variant"].pk for line in lines},
+        at,
+    )
+    result = []
+    for line in lines:
+        key = (line["seller_store"].pk, line["variant"].pk)
+        quantity = sale_services._row_quantity(line)
+        if key not in percents or quantity is None:
+            result.append(line)
+            continue
+        unit = line["unit_price"] * percents[key] // 100
+        amount = rules.round_rial(quantity * unit)
+        result.append({**line, "discount_amount": int(amount)})
+    return result
+
+
 def _free_stock(items):
     """Free quantity of each seller as {seller: {(warehouse, variant): n}}."""
     free, meta = {}, {}
@@ -138,7 +164,7 @@ def _assign_warehouses(lines, items):
 
 
 def prepare_lines(rows, at, read_stock):
-    """Check, price and place the rows; return lines for an invoice.
+    """Check, price, discount and place the rows; return lines for an invoice.
 
     read_stock is the selector that reads the stock: the preview only
     reads it, the real order locks it. Nothing else differs.
@@ -148,6 +174,7 @@ def prepare_lines(rows, at, read_stock):
     errors.extend(price_errors)
     if errors:
         raise ValidationError({"lines": errors})
+    lines = _discount(lines, at)
     items = read_stock(
         {line["seller_store"].pk for line in lines},
         {line["variant"].pk for line in lines},
