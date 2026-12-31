@@ -40,6 +40,9 @@ EXTRA_REQUIRES = {
     "suppliers.supplier.ledger.view": ("suppliers.supplier.view",),
     "customers.customer.ledger.view": ("customers.customer.view",),
     "customers.customer.credit.manage": ("customers.customer.view",),
+    # بازاریابی
+    "marketing.coupon.manage": ("marketing.coupon.view",),
+    "marketing.discount.manage": ("marketing.discount.view",),
     # پلتفرم
     "platform.sellers.store_data.view": (
         "platform.sellers.seller.view",
@@ -49,6 +52,9 @@ EXTRA_REQUIRES = {
     "platform.settings.shipping.manage": ("platform.settings.setting.view",),
     "platform.marketing.discount.manage": (
         "platform.marketing.discount.view",
+    ),
+    "platform.marketing.coupon.manage": (
+        "platform.marketing.coupon.view",
     ),
 }
 

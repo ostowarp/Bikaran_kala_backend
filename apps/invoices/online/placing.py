@@ -11,6 +11,7 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from apps.core.audit import log_event
+from apps.discounts import coupon_services
 from apps.inventory.stock import services as stock_services
 from apps.invoices import rules
 from apps.invoices import services as invoice_services
@@ -67,7 +68,7 @@ def _take_stock(actor, invoice):
         raise ValidationError({"lines": [text for _, text in errors]})
 
 
-def place_checkout(*, buyer, receiver, rows, expected_total, at=None):
+def place_checkout(*, buyer, receiver, rows, expected_total, at=None, coupon_code=None):
     """Pay for an online order and save it; return (invoice, reference).
 
     rows and receiver are the same as in preview_checkout, and
@@ -80,7 +81,7 @@ def place_checkout(*, buyer, receiver, rows, expected_total, at=None):
     gateway = get_gateway()
     at = at or timezone.now()
     with transaction.atomic():
-        lines = services.prepare_lines(rows, at, selectors.lock_seller_stock)
+        lines = services.prepare_lines(rows, at, selectors.lock_seller_stock, coupon_code, buyer)
         invoice = invoice_services.issue_invoice(
             actor=buyer,
             kind=rules.KIND_ONLINE,
@@ -95,6 +96,15 @@ def place_checkout(*, buyer, receiver, rows, expected_total, at=None):
         if invoice.total != expected_total:
             raise PriceChanged()
         _take_stock(buyer, invoice)
+
+        # Apply coupon to invoice (record redemption)
+        if coupon_code:
+            subtotal = sum(line.get("line_total", line["unit_price"] * line["quantity"]) for line in lines)
+            coupon, discount_amount = coupon_services.validate_and_calculate_coupon(
+                coupon_code, buyer, lines, subtotal, at
+            )
+            coupon_services.apply_coupon(buyer, invoice, coupon, discount_amount, at)
+
         reference = gateway.charge(invoice.total, f"invoice-{invoice.pk}")
         log_event(
             action=PAID,

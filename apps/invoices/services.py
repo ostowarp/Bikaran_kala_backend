@@ -49,6 +49,7 @@ _LINE_KEYS = frozenset(
         "quantity",
         "unit_price",
         "discount_amount",
+        "coupon_discount_amount",
         "seller_store",
         "warehouse",
     )
@@ -322,12 +323,14 @@ def _read_line(number, raw, online, allow_manual=False):
     if warehouse is not None and getattr(warehouse, "pk", None) is None:
         raise rules.InvoiceRuleError("انبار معتبر نیست.")
     discount = raw.get("discount_amount")
+    coupon_discount = raw.get("coupon_discount_amount")
     return {
         "number": number,
         "variant": variant,
         "quantity": raw["quantity"],
         "unit_price": raw["unit_price"],
         "discount": 0 if discount is None else discount,
+        "coupon_discount": 0 if coupon_discount is None else coupon_discount,
         "seller": seller,
         "warehouse": warehouse,
     }
@@ -426,6 +429,7 @@ def _make_line(
         quantity=quantity,
         unit_price=price,
         discount_amount=entry["discount"],
+        coupon_discount_amount=entry.get("coupon_discount", 0),
         tax_percent=percent,
         prices_include_tax=include_tax,
         allows_decimal=allows_decimal,
@@ -447,6 +451,7 @@ def _make_line(
         quantity=quantity,
         unit_price=int(price),
         discount_amount=int(amounts["discount_amount"]),
+        coupon_discount_amount=int(entry.get("coupon_discount", 0) or 0),
         tax_percent=amounts["tax_percent"],
         tax_amount=int(amounts["tax_amount"]),
         line_total=int(amounts["line_total"]),
@@ -460,6 +465,7 @@ def _make_manual_line(entry, store, include_tax):
     amounts = rules.calculate_line_amounts(
         quantity=quantity,
         unit_price=price,
+        coupon_discount_amount=entry.get("coupon_discount", 0),
         tax_percent=entry["tax_percent"],
         prices_include_tax=include_tax,
     )
@@ -473,6 +479,7 @@ def _make_manual_line(entry, store, include_tax):
         quantity=quantity,
         unit_price=int(price),
         discount_amount=int(amounts["discount_amount"]),
+        coupon_discount_amount=int(entry.get("coupon_discount", 0) or 0),
         tax_percent=amounts["tax_percent"],
         tax_amount=int(amounts["tax_amount"]),
         line_total=int(amounts["line_total"]),
@@ -596,9 +603,9 @@ ONLINE_PRICES_INCLUDE_TAX = True
 def preview_online_invoice(*, buyer, receiver, lines, at=None):
     """Price an online order like issue_invoice does, save nothing.
 
-    The lines already have a price and a warehouse. No number is taken
-    and nothing is written, so one preview never waits for another.
-    Returns the unsaved lines and the totals.
+    The lines already have a price, warehouse, discount_amount, coupon_discount_amount,
+    and line_total. No number is taken and nothing is written, so one preview
+    never waits for another. Returns the unsaved InvoiceLine objects and the totals.
     """
     at = at or timezone.now()
     values = _header_values(
@@ -612,15 +619,103 @@ def preview_online_invoice(*, buyer, receiver, lines, at=None):
         payment_method="",
         prices_include_tax=ONLINE_PRICES_INCLUDE_TAX,
     )
-    rows = _build_lines(
-        kind=rules.KIND_ONLINE,
-        store=None,
-        lines=lines,
-        at=at,
-        prices_include_tax=ONLINE_PRICES_INCLUDE_TAX,
-    )
+    rows = _build_lines_from_prepared(lines, at)
+    coupon_total = sum(getattr(row, "coupon_discount_amount", 0) for row in rows)
     shipping = _shipping_total(rows, values)
-    return rows, _totals(rows, shipping)
+    totals = _totals(rows, shipping)
+    totals["coupon_discount_total"] = int(coupon_total)
+    return rows, totals
+
+
+def _build_lines_from_prepared(lines, at=None):
+    """Convert prepared line dicts to unsaved InvoiceLine objects."""
+    at = at or timezone.now()
+    # Load all needed data
+    variant_ids = {line["variant"].pk for line in lines}
+    seller_ids = {line["seller_store"].pk for line in lines}
+    variants = ProductVariant.objects.select_related("product__unit").in_bulk(variant_ids)
+    from apps.stores.models import Store
+    sellers = Store.objects.in_bulk(seller_ids)
+    from apps.catalog.models import CatalogProduct
+    from apps.pricing.models import StorePricingSettings
+    products = {
+        (sp.store_id, sp.variant_id): sp
+        for sp in StoreProduct.objects.filter(
+            store_id__in=seller_ids, variant_id__in=variant_ids
+        ).select_related("tax_class")
+    }
+    configs = {
+        cfg.store_id: cfg
+        for cfg in StorePricingSettings.objects.filter(store_id__in=seller_ids).select_related("default_tax_class")
+    }
+
+    from apps.pricing.taxes.selectors import ONLINE, get_current_tax_rate
+    tax_cache = {}
+
+    rows = []
+    for line in lines:
+        variant = line["variant"]
+        unit = variant.product.unit
+        allows_decimal = False if unit is None else unit.allows_decimal
+        quantity = line["quantity"]
+        price = line["unit_price"]
+        discount = line.get("discount_amount", 0)
+        coupon_discount = line.get("coupon_discount_amount", 0)
+        seller = line["seller_store"]
+        warehouse = line.get("warehouse")
+
+        # Get tax percent like _build_lines does
+        store_product = products.get((seller.pk, variant.pk))
+        if store_product and store_product.tax_class:
+            tax_class = store_product.tax_class
+        elif seller.pk in configs and configs[seller.pk].default_tax_class:
+            tax_class = configs[seller.pk].default_tax_class
+        else:
+            tax_class = None
+
+        if tax_class:
+            if tax_class.pk not in tax_cache:
+                rate = get_current_tax_rate(tax_class, ONLINE, at)
+                tax_cache[tax_class.pk] = Decimal("0") if rate is None else rate
+            tax_percent = tax_cache[tax_class.pk]
+        else:
+            tax_percent = Decimal("0")
+
+        # Calculate line amounts including all discounts and tax
+        amounts = rules.calculate_line_amounts(
+            quantity=quantity,
+            unit_price=price,
+            discount_amount=discount,
+            coupon_discount_amount=coupon_discount,
+            tax_percent=tax_percent,
+            prices_include_tax=True,
+            allows_decimal=allows_decimal,
+        )
+
+        rows.append(InvoiceLine(
+            position=0,  # will be set in order
+            variant=variant,
+            seller_store=seller,
+            product_name=variant.product.name,
+            variant_name=variant.name,
+            sku="",
+            barcode=line.get("barcode", ""),
+            unit_name="" if unit is None else unit.name,
+            seller_store_name="" if seller is None else seller.name,
+            warehouse=warehouse,
+            warehouse_name="" if warehouse is None else warehouse.name,
+            quantity=quantity,
+            unit_price=price,
+            discount_amount=discount,
+            coupon_discount_amount=coupon_discount,
+            tax_percent=amounts["tax_percent"],
+            tax_amount=int(amounts["tax_amount"]),
+            line_total=int(amounts["line_total"]),
+        ))
+    # Set positions
+    for i, row in enumerate(rows, 1):
+        row.position = i
+    return rows
 
 
 def issue_invoice(

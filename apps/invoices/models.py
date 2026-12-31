@@ -357,6 +357,7 @@ class InvoiceLine(models.Model):
     quantity = models.DecimalField(max_digits=12, decimal_places=3)
     unit_price = models.BigIntegerField()
     discount_amount = models.BigIntegerField(default=0)
+    coupon_discount_amount = models.BigIntegerField(default=0)
     tax_percent = models.DecimalField(
         max_digits=5, decimal_places=2, default=0
     )

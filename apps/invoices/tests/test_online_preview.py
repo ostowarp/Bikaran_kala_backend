@@ -120,6 +120,7 @@ class PreviewResultTests(PreviewBase):
             {
                 "subtotal": 200000,
                 "discount_total": 0,
+                "coupon_discount_total": 0,
                 "tax_total": 0,
                 "shipping_total": 40000,
                 "total": 240000,
@@ -135,6 +136,7 @@ class PreviewResultTests(PreviewBase):
         self.assertEqual([x.unit_price for x in lines], [100000, 50000])
         self.assertEqual(lines[1].warehouse_id, other_wh.pk)
         self.assertEqual(totals["subtotal"], 200000)
+        self.assertEqual(totals["coupon_discount_total"], 0)
         self.assertEqual(totals["shipping_total"], 80000)
         self.assertEqual(totals["total"], 280000)
 

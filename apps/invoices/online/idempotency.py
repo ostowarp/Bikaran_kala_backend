@@ -27,9 +27,14 @@ def clean_key(raw):
     return raw
 
 
-def request_digest(receiver, rows, expected_total):
+def request_digest(receiver, rows, expected_total, coupon_code=None):
     body = json.dumps(
-        {"receiver": receiver, "rows": rows, "total": expected_total},
+        {
+            "receiver": receiver,
+            "rows": rows,
+            "total": expected_total,
+            "coupon": coupon_code.upper() if coupon_code else None,
+        },
         sort_keys=True,
         default=str,
     )
@@ -44,9 +49,9 @@ def _lock(buyer, key):
         cursor.execute("SELECT pg_advisory_xact_lock(%s)", [number])
 
 
-def place_once(*, buyer, receiver, rows, expected_total, key):
+def place_once(*, buyer, receiver, rows, expected_total, key, coupon_code=None):
     """Return (invoice, reference, replayed)."""
-    digest = request_digest(receiver, rows, expected_total)
+    digest = request_digest(receiver, rows, expected_total, coupon_code)
     with transaction.atomic():
         _lock(buyer, key)
         saved = (
@@ -63,6 +68,7 @@ def place_once(*, buyer, receiver, rows, expected_total, key):
             receiver=receiver,
             rows=rows,
             expected_total=expected_total,
+            coupon_code=coupon_code,
         )
         OnlineOrderKey.objects.create(
             buyer=buyer,

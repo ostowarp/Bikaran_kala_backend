@@ -17,6 +17,7 @@ RECEIVER_KEYS = ("name", "phone", "province", "city", "address")
 TOTALS = {
     "subtotal": 200000,
     "discount_total": 0,
+    "coupon_discount_total": 0,
     "tax_total": 0,
     "shipping_total": 40000,
     "total": 240000,
@@ -30,6 +31,7 @@ LINE_KEYS = {
     "quantity",
     "unit_price",
     "discount_amount",
+    "coupon_discount_amount",
     "tax_percent",
     "tax_amount",
     "line_total",

@@ -8,6 +8,8 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from apps.catalog.models import CatalogProduct
+from apps.discounts import coupon_services, coupon_selectors
+from apps.discounts.models import Coupon
 from apps.invoices import rules
 from apps.invoices import services as invoice_services
 from apps.invoices.sales import services as sale_services
@@ -125,6 +127,50 @@ def _discount(lines, at):
     return result
 
 
+def _line_total(line):
+    """Total amount of a pipeline line, in whole rials."""
+    return int(line["unit_price"]) * int(line["quantity"])
+
+
+def _apply_coupon(lines, coupon_code, buyer, at):
+    """Apply coupon discount to applicable lines."""
+    if not coupon_code:
+        return lines
+
+    # Calculate subtotal before coupon (after automatic discounts)
+    subtotal = sum(_line_total(line) for line in lines)
+
+    try:
+        coupon, discount_amount = coupon_services.validate_and_calculate_coupon(
+            coupon_code, buyer, lines, subtotal, at
+        )
+    except coupon_services.CouponError as exc:
+        raise ValidationError({"coupon": str(exc)})
+
+    # Distribute coupon discount proportionally among applicable lines
+    applicable_lines = coupon_selectors._get_applicable_lines(coupon, lines)
+    applicable_total = sum(_line_total(line) for line in applicable_lines)
+
+    if applicable_total == 0:
+        return lines
+
+    result = []
+    remaining_discount = discount_amount
+    for i, line in enumerate(lines):
+        if line in applicable_lines:
+            if i == len(lines) - 1 or lines[i + 1] not in applicable_lines:
+                # Last applicable line gets the remainder
+                line_discount = remaining_discount
+            else:
+                share = _line_total(line) / applicable_total
+                line_discount = rules.round_rial(discount_amount * share)
+                remaining_discount -= line_discount
+            result.append({**line, "coupon_discount_amount": int(line_discount)})
+        else:
+            result.append(line)
+    return result
+
+
 def _free_stock(items):
     """Free quantity of each seller as {seller: {(warehouse, variant): n}}."""
     free, meta = {}, {}
@@ -146,7 +192,8 @@ def _assign_warehouses(lines, items):
     for number, line in enumerate(lines, start=1):
         quantity = sale_services._row_quantity(line)
         if quantity is None:
-            result.append(line)
+            # Invalid quantity: report it as a validation error
+            errors.append(f"ردیف {number}: کمية نامعتبر است.")
             continue
         variant_id = line["variant"].pk
         seller_free = free.get(line["seller_store"].pk, {})
@@ -163,7 +210,7 @@ def _assign_warehouses(lines, items):
     return result
 
 
-def prepare_lines(rows, at, read_stock):
+def prepare_lines(rows, at, read_stock, coupon_code=None, buyer=None):
     """Check, price, discount and place the rows; return lines for an invoice.
 
     read_stock is the selector that reads the stock: the preview only
@@ -175,6 +222,7 @@ def prepare_lines(rows, at, read_stock):
     if errors:
         raise ValidationError({"lines": errors})
     lines = _discount(lines, at)
+    lines = _apply_coupon(lines, coupon_code, buyer, at)
     items = read_stock(
         {line["seller_store"].pk for line in lines},
         {line["variant"].pk for line in lines},
@@ -182,7 +230,7 @@ def prepare_lines(rows, at, read_stock):
     return _assign_warehouses(lines, items)
 
 
-def preview_checkout(*, buyer, receiver, rows, at=None):
+def preview_checkout(*, buyer, receiver, rows, at=None, coupon_code=None):
     """Price an online order and return (lines, totals); save nothing.
 
     Every row is a dict with variant_id, seller_store_id and quantity.
@@ -191,7 +239,7 @@ def preview_checkout(*, buyer, receiver, rows, at=None):
     then the price errors, then the stock errors.
     """
     at = at or timezone.now()
-    lines = prepare_lines(rows, at, selectors.list_seller_stock)
+    lines = prepare_lines(rows, at, selectors.list_seller_stock, coupon_code, buyer)
     return invoice_services.preview_online_invoice(
         buyer=buyer, receiver=receiver, lines=lines, at=at
     )
