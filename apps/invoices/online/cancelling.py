@@ -12,6 +12,8 @@ from django.db.models import Exists, OuterRef
 from rest_framework.exceptions import NotFound, ValidationError
 
 from apps.core.audit import log_event
+from apps.discounts.coupon_services import revoke_coupon_redemption
+from apps.discounts.models import CouponRedemption
 from apps.inventory.stock import services as stock_services
 from apps.invoices import rules
 from apps.invoices.models import Invoice, InvoiceLine, InvoiceLineCancel
@@ -92,6 +94,12 @@ def _others_hold_goods(invoice, store):
     return _active_lines(invoice).exclude(seller_store=store).exists()
 
 
+def _revoke_coupons(invoice):
+    """Give back the coupon usage of the whole order."""
+    for redemption in CouponRedemption.objects.filter(invoice=invoice):
+        revoke_coupon_redemption(redemption)
+
+
 def _cancel_locked(invoice, *, actor, by, store=None):
     """The steps after the lock; call it inside the transaction."""
     if invoice.status == rules.STATUS_VOID:
@@ -99,6 +107,7 @@ def _cancel_locked(invoice, *, actor, by, store=None):
     _require_no_parcel(invoice)
     gateway = get_gateway()
     _return_stock(actor, invoice)
+    _revoke_coupons(invoice)
     amount = invoice.total - invoice.refunded_total
     reference = gateway.refund(amount, f"invoice-{invoice.pk}")
     invoice.status = rules.STATUS_VOID

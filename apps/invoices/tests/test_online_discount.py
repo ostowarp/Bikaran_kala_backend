@@ -54,6 +54,7 @@ class PreviewDiscountTests(DiscountBase):
             {
                 "subtotal": 200000,
                 "discount_total": 40000,
+                "coupon_discount_total": 0,
                 "tax_total": 0,
                 "shipping_total": 40000,
                 "total": 200000,

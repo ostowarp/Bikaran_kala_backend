@@ -163,6 +163,8 @@ STORE_PRESETS = (
             "products.*",
             "inventory.stock.view",
             "marketing.discount.view",
+            "marketing.coupon.view",
+            "marketing.coupon.manage",
             "pricing.tax_class.view",
         ],
         ["products.product.delete"],

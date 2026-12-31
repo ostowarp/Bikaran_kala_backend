@@ -296,6 +296,7 @@ def calculate_line_amounts(
     quantity,
     unit_price,
     discount_amount=0,
+    coupon_discount_amount=0,
     tax_percent=0,
     prices_include_tax=False,
     allows_decimal=True,
@@ -304,7 +305,7 @@ def calculate_line_amounts(
 
     Rounds intermediate tax and base rials with ROUND_HALF_UP.
     Returns a dict with:
-        base_amount, discount_amount, net_amount,
+        base_amount, discount_amount, coupon_discount_amount, net_amount,
         tax_percent, tax_amount, line_total
     """
     qty = clean_quantity(quantity, allows_decimal=allows_decimal)
@@ -313,8 +314,9 @@ def calculate_line_amounts(
     if base > MAX_LINE_AMOUNT:
         raise InvoiceRuleError("مبلغ ردیف بیش از حد مجاز است.")
     discount = clean_discount_amount(discount_amount, max_allowed=base)
+    coupon_discount = clean_discount_amount(coupon_discount_amount, max_allowed=base - discount)
     tax_pct = clean_tax_percent(tax_percent)
-    net_after_discount = base - discount
+    net_after_discount = base - discount - coupon_discount
 
     if prices_include_tax:
         if tax_pct == 0:
@@ -336,6 +338,7 @@ def calculate_line_amounts(
     return {
         "base_amount": base,
         "discount_amount": discount,
+        "coupon_discount_amount": coupon_discount,
         "net_amount": net_amount,
         "tax_percent": tax_pct,
         "tax_amount": tax_amt,

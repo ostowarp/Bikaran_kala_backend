@@ -51,10 +51,13 @@ class CheckoutPreviewInputSerializer(StrictSerializer):
             "max_length": MAX_LINES_MESSAGE,
         },
     )
+    coupon_code = serializers.CharField(max_length=32, required=False, allow_blank=True)
 
 
 class CheckoutLineSerializer(serializers.ModelSerializer):
     """A priced row for the buyer; the warehouse is not shown."""
+
+    coupon_discount_amount = serializers.IntegerField(read_only=True)
 
     class Meta:
         model = InvoiceLine
@@ -67,6 +70,7 @@ class CheckoutLineSerializer(serializers.ModelSerializer):
             "quantity",
             "unit_price",
             "discount_amount",
+            "coupon_discount_amount",
             "tax_percent",
             "tax_amount",
             "line_total",
@@ -77,6 +81,7 @@ class CheckoutLineSerializer(serializers.ModelSerializer):
 class CheckoutTotalsSerializer(serializers.Serializer):
     subtotal = serializers.IntegerField()
     discount_total = serializers.IntegerField()
+    coupon_discount_total = serializers.IntegerField()
     tax_total = serializers.IntegerField()
     shipping_total = serializers.IntegerField()
     total = serializers.IntegerField()

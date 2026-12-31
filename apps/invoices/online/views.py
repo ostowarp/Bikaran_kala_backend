@@ -41,6 +41,7 @@ class OnlineCheckoutPreviewView(APIView):
             buyer=request.user,
             receiver=data["receiver"],
             rows=data["lines"],
+            coupon_code=data.get("coupon_code"),
         )
         result = {"lines": lines, "totals": totals}
         return Response(CheckoutPreviewSerializer(result).data)
@@ -73,6 +74,7 @@ class OnlineCheckoutPlaceView(APIView):
             "receiver": data["receiver"],
             "rows": data["lines"],
             "expected_total": data["expected_total"],
+            "coupon_code": data.get("coupon_code"),
         }
         if key is None:
             invoice, reference = placing.place_checkout(**args)
